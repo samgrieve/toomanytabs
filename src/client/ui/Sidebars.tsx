@@ -1,0 +1,342 @@
+import { useEffect, useRef } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { FOES } from '../../content';
+import { ATTRITION_FROM_ROUND, FALLBACK_MAX, maxHp, totalArmor, type GameEvent, type GameState, type HeroUnit } from '../../engine';
+import { useStore } from '../store';
+import { Emblem, HpBar, Pips } from './bits';
+import { Icon } from './icons';
+import { Kw, Tip } from './Tip';
+import { useView } from './view';
+
+export function PartyPanel() {
+  const v = useView();
+  const set = useStore((s) => s.set);
+  const act = useStore((s) => s.act);
+  const room = useStore((s) => s.room);
+  return (
+    <section className="panel party">
+      <div className="panel-title">
+        <Icon name="users" size={15} /> Party <span className="count">{v.game.party.length}</span>
+      </div>
+      <div className="party-list">
+        {v.game.party.map((id) => {
+          const h = v.game.units[id] as HeroUnit;
+          const owner = v.playerOf(id);
+          const turn = v.curId === id;
+          const away = owner && !owner.connected;
+          return (
+            <motion.div
+              key={id}
+              layout
+              className={`party-card ${turn ? 'turn' : ''} ${h.ko ? 'ko' : ''} ${v.viewHero?.id === id ? 'viewing' : ''}`}
+              style={{ ['--hc' as string]: h.color }}
+              onClick={() => set({ viewHeroId: id })}
+            >
+              <Emblem heroId={h.defId} size={38} dim={h.ko} />
+              <div className="pc-main">
+                <div className="pc-top">
+                  <b>{h.name}</b>
+                  {turn && <span className="turn-pill">turn</span>}
+                  {h.ko && <span className="ko-pill">KO</span>}
+                </div>
+                <div className="pc-owner">
+                  {owner ? (
+                    <>
+                      <span className="dot" style={{ background: owner.color }} />
+                      {owner.name}
+                      {away && <span className="muted"> · away</span>}
+                    </>
+                  ) : (
+                    <span className="muted">—</span>
+                  )}
+                </div>
+                <div className="pc-bars">
+                  <Tip content={<><b>Health</b>{h.hp} of {maxHp(h)}</>}>
+                    <HpBar hp={h.hp} max={maxHp(h)} color={h.color} />
+                  </Tip>
+                </div>
+                <div className="pc-meta">
+                  <Tip content={<><b>Snags</b>{h.snags} of {FALLBACK_MAX} in the fallback meter</>}>
+                    <span>
+                      <Icon name="snag" size={12} /> <Pips n={h.snags} max={FALLBACK_MAX} cls="tiny snag-pips" />
+                    </span>
+                  </Tip>
+                  <span>
+                    <Icon name="def" size={12} /> {totalArmor(h)}
+                  </span>
+                </div>
+              </div>
+              {away && room && (
+                <button
+                  className="btn small takeover"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    act({ type: 'takeover', heroId: id, playerId: useStore.getState().profile.id });
+                  }}
+                >
+                  Take over
+                </button>
+              )}
+            </motion.div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** Adventure layer preview — becomes live in milestone 3. */
+export function AdventurePanel() {
+  const { game } = useView();
+  const angle = (game.day / game.maxDays) * 360;
+  return (
+    <section className="panel adventure">
+      <div className="panel-title">
+        <Icon name="flag" size={15} /> Adventure <span className="count">preview</span>
+      </div>
+      <div className="adv-body">
+        <div className="day-dial" style={{ ['--a' as string]: `${angle}deg` }}>
+          <div className="dial-inner">
+            <span className="mono">{game.day}</span>
+            <small>of {game.maxDays}</small>
+          </div>
+        </div>
+        <div className="adv-cards">
+          <Tip content={<><b>The boss</b>Chosen at the start of an adventure. Reach and defeat it before the days run out. (Coming with the adventure loop.)</>}>
+            <div className="mini-card boss">
+              <Icon name="crown" size={18} />
+              <span>Boss</span>
+            </div>
+          </Tip>
+          <Tip content={<><b>Encounter deck</b>One encounter each day: story, a choice, and usually a battle. (Coming with the adventure loop.)</>}>
+            <div className="mini-card deck">
+              <span className="stack" />
+              <span>Deck</span>
+            </div>
+          </Tip>
+        </div>
+      </div>
+      <div className="adv-foot muted">Sandbox battle · day {game.day} threat</div>
+    </section>
+  );
+}
+
+export function FoeStrip() {
+  const { game, b } = useView();
+  if (!b) return null;
+  const stack = (k: '1' | '5' | '20') => game.stacks[k].length;
+  return (
+    <div className="foe-strip">
+      <div className="fs-title">
+        <Icon name="claw" size={13} /> Foe side
+      </div>
+      <div className="fs-row">
+        <span className="fs-label">Stacks</span>
+        <div className="stacks">
+          {(['1', '5', '20'] as const).map((k) => (
+            <Tip key={k} content={<><b>{k}-point stack</b>{stack(k)} face-down foes. Battles draw from the biggest stack that fits the threat.</>}>
+              <div className={`stack-pile p${k}`}>
+                <span className="pile">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className="sp-num">
+                  <b className="mono">{k}</b>
+                  <small className="mono">×{stack(k)}</small>
+                </span>
+              </div>
+            </Tip>
+          ))}
+        </div>
+      </div>
+      <Tip as="div" className="fs-row" content={<><b>Battle queue</b>Foes waiting to join. At most 4 fight at once; the queue refills the board at the end of each round. Revealing one locks undo.</>}>
+        <span className="fs-label">
+          <Kw k="queue">Queue</Kw>
+        </span>
+        <span className="queue-chips">
+          {b.queue.map((_, i) => (
+            <span key={i} className="qchip">
+              ?
+            </span>
+          ))}
+          {b.queue.length === 0 && <span className="muted">empty</span>}
+        </span>
+      </Tip>
+      <div className="fs-row">
+        <span className="fs-label">
+          <Kw k="threat">Threat</Kw>
+        </span>
+        <b className="mono">{b.threat} pts</b>
+      </div>
+      <div className="fs-row">
+        <span className="fs-label">Defeated</span>
+        <span className="defeated">
+          <Icon name="skull" size={13} /> <span className="mono">{b.defeated.length}</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function InitiativeTrack() {
+  const v = useView();
+  const b = v.b;
+  const order = b?.order ?? [];
+  const attr = (b?.round ?? 0) >= ATTRITION_FROM_ROUND;
+  return (
+    <section className="panel initiative">
+      <div className="panel-title">
+        <Kw k="initiative">Initiative</Kw>
+        <span className={`round-badge ${attr ? 'attr' : ''}`}>
+          {attr && <Icon name="attrition" size={12} />}R{b?.round || '–'}
+        </span>
+      </div>
+      {b?.phase === 'deploy' ? (
+        <div className="ini-empty muted">Rolled when the battle begins.</div>
+      ) : (
+        <ol className="ini-list">
+          <AnimatePresence initial={false}>
+            {order.map((id, i) => {
+              const u = v.game.units[id];
+              if (!u) return null;
+              const done = i < (b?.turnIndex ?? 0);
+              const cur = i === b?.turnIndex && !b?.roundEndPending;
+              const owner = u.side === 'hero' ? v.playerOf(id) : null;
+              return (
+                <motion.li
+                  key={id}
+                  layout
+                  initial={{ opacity: 0, x: 12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -12 }}
+                  className={`ini ${u.side} ${cur ? 'cur' : ''} ${done ? 'done' : ''}`}
+                  style={{ ['--tc' as string]: u.side === 'hero' ? (u as HeroUnit).color : 'var(--foe)' }}
+                >
+                  <span className="ini-n mono">{i + 1}</span>
+                  <Emblem heroId={u.side === 'hero' ? u.defId : undefined} foeId={u.side === 'foe' ? u.defId : undefined} size={24} />
+                  <span className="ini-name">{u.name}</span>
+                  {owner && <span className="dot" style={{ background: owner.color }} title={owner.name} />}
+                  <span className="ini-hp mono" title="Health">
+                    <Icon name="heart" size={10} stroke={2.4} />
+                    {u.hp}
+                  </span>
+                </motion.li>
+              );
+            })}
+          </AnimatePresence>
+        </ol>
+      )}
+    </section>
+  );
+}
+
+// -------------------------------------------------------------------------------------------
+// Event log
+// -------------------------------------------------------------------------------------------
+
+function nm(s: GameState, id: unknown) {
+  return typeof id === 'string' ? (s.units[id]?.name ?? id) : '—';
+}
+
+export function describeEvent(s: GameState, e: GameEvent, detail: boolean): { icon: string; text: string; cls: string } | null {
+  const d = e.data as Record<string, any>;
+  const actor = nm(s, e.actorUnitId);
+  switch (e.type) {
+    case 'game_started':
+      return { icon: 'flag', text: `A new sandbox battle begins (threat day ${d.day}).`, cls: 'sys' };
+    case 'foe_entered':
+      return { icon: 'eye', text: `${FOES[d.foeDefId]?.name ?? d.foeDefId} enters lane ${['I', 'II', 'III', 'IV'][d.lane]}.`, cls: 'foe' };
+    case 'initiative_set':
+      return { icon: 'hourglass', text: 'Initiative rolled. Battle on!', cls: 'sys' };
+    case 'round_started':
+      return { icon: d.attrition ? 'attrition' : 'hourglass', text: `Round ${d.round}${d.attrition ? ' — attrition bites' : ''}.`, cls: 'round' };
+    case 'turn_started':
+      return detail ? { icon: 'bolt', text: `${nm(s, d.unitId)}'s turn.`, cls: d.side } : null;
+    case 'moved':
+      return detail || !e.actorUnitId ? { icon: 'agi', text: `${nm(s, e.actorUnitId ?? d.unitId)} moves ${d.cost}.`, cls: e.actorUnitId ? 'hero' : 'foe' } : null;
+    case 'targeted':
+      return detail ? { icon: 'target', text: `${actor} targets ${nm(s, d.targetId)}.`, cls: 'hero' } : null;
+    case 'dice_rolled': {
+      if (d.purpose === 'initiative') return detail ? { icon: 'dice', text: `${actor} rolls ${d.dice[0].value} for initiative.`, cls: 'hero' } : null;
+      const faces = (d.dice as any[]).map((x) => (x.face === 'snag' ? '⌁' : x.face === 'blank' ? '·' : x.value)).join(' ');
+      const who = d.purpose === 'foe' ? (FOES[d.foeDefId]?.name ?? 'Foe') : actor;
+      return { icon: 'dice', text: `${who} rolls ${d.dice.length}: ${faces}`, cls: d.purpose === 'foe' ? 'foe' : 'hero' };
+    }
+    case 'attack':
+      return detail ? { icon: 'atk', text: `${actor} strikes ${nm(s, d.targetId)}.`, cls: 'hero' } : null;
+    case 'damage': {
+      const src = d.kind === 'attrition' ? 'Attrition' : nm(s, d.sourceId);
+      const abs = d.absorbed ? ` (${d.absorbed} soaked)` : '';
+      return { icon: 'atk', text: `${src} → ${nm(s, d.targetId)}: ${d.dealt} damage${abs}.`, cls: d.sourceSide ?? 'sys' };
+    }
+    case 'healed':
+      return { icon: 'heart', text: `${nm(s, d.targetId)} heals ${d.effective}.`, cls: 'hero' };
+    case 'armor_gained':
+      return { icon: 'def', text: `${actor} gains ${d.amount} armor.`, cls: 'hero' };
+    case 'snag_banked':
+      return detail ? { icon: 'snag', text: `${actor} banks ${d.count} snag${d.count > 1 ? 's' : ''} (${d.total}).`, cls: 'hero' } : null;
+    case 'skill_used':
+      return { icon: 'spark', text: `${actor} uses ${d.label}.`, cls: 'hero' };
+    case 'fallback_used':
+      return { icon: 'snag', text: `${actor} falls back (${d.cost} snags).`, cls: 'hero' };
+    case 'innate_awakened':
+      return { icon: 'star', text: `${actor} awakens their innate!`, cls: 'hero' };
+    case 'foe_skill':
+      return { icon: 'bolt', text: `${FOES[d.foeDefId]?.name ?? 'Foe'} triggers ${FOES[d.foeDefId]?.skills.find((x) => x.id === d.skillId)?.name ?? d.skillId}!`, cls: 'foe' };
+    case 'ko':
+      return { icon: 'skull', text: `${nm(s, d.heroId)} is knocked out!`, cls: 'ko' };
+    case 'foe_defeated':
+      return { icon: 'skull', text: `${nm(s, d.foeId)} is defeated${d.byId ? ` by ${nm(s, d.byId)}` : ''}.`, cls: 'win' };
+    case 'battle_ended':
+      return { icon: 'flag', text: d.result === 'win' ? `Victory in ${d.rounds} rounds!` : 'The party is wiped out.', cls: d.result === 'win' ? 'win' : 'ko' };
+    case 'tweak':
+      return { icon: 'wrench', text: `Table tweak: ${nm(s, d.unitId)} ${d.what}${d.after !== undefined ? ` ${d.before}→${d.after}` : ''}.`, cls: 'tweak' };
+    case 'takeover':
+      return { icon: 'users', text: `${nm(s, d.heroId)} changes hands.`, cls: 'sys' };
+    case 'armor_dropped':
+      return detail ? { icon: 'def', text: `${actor} drops a ${d.value} armor die.`, cls: 'hero' } : null;
+    case 'turn_ended':
+    case 'foe_targeted':
+    case 'foe_attack':
+    case 'round_ended':
+    case 'battle_started':
+    case 'deployed':
+    case 'game_ended':
+      return null;
+    default:
+      return detail ? { icon: 'log', text: e.type, cls: 'sys' } : null;
+  }
+}
+
+export function EventLog() {
+  const { game } = useView();
+  const detail = useStore((s) => s.logDetail);
+  const set = useStore((s) => s.set);
+  const ref = useRef<HTMLOListElement>(null);
+  const items = game.log
+    .map((e) => ({ e, d: describeEvent(game, e, detail) }))
+    .filter((x) => x.d)
+    .slice(-120);
+  useEffect(() => {
+    ref.current?.scrollTo({ top: ref.current.scrollHeight, behavior: 'smooth' });
+  }, [items.length]);
+  return (
+    <section className="panel log">
+      <div className="panel-title">
+        <Icon name="log" size={15} /> Log
+        <label className="count log-toggle">
+          <input type="checkbox" checked={detail} onChange={(e) => set({ logDetail: e.target.checked })} /> details
+        </label>
+      </div>
+      <ol className="log-list" ref={ref}>
+        {items.map(({ e, d }) => (
+          <li key={e.seq} className={`log-item ${d!.cls}`}>
+            <Icon name={d!.icon} size={13} />
+            <span>{d!.text}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}

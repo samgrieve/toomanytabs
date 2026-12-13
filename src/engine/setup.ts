@@ -1,0 +1,137 @@
+import { HEROES, FOES, hero as heroDef, foe as foeDef } from '../content';
+import { contentHash } from './rng';
+import { Rng } from './rng';
+import { deployHeroes, emit, placeFoe, type Ctx } from './rules';
+import { MAX_BOARD_FOES } from './helpers';
+import type { ContentStamp, GameEvent, GameState, HeroUnit, PlayerId } from './types';
+
+export interface NewGameOptions {
+  gameId: string;
+  seed: number;
+  now: number;
+  mode: 'sandbox' | 'adventure';
+  day: number;
+  seats: { heroDefId: string; playerId: PlayerId }[];
+  foeStepMs?: number;
+}
+
+/** How many copies of each foe go into the stacks (placeholder pool is small). */
+const COPIES: Record<number, number> = { 1: 3, 5: 2, 20: 1 };
+
+export function createGame(o: NewGameOptions): { state: GameState; events: GameEvent[] } {
+  if (!o.seats.length) throw new Error('At least one hero is needed.');
+  const units: GameState['units'] = {};
+  const party: string[] = [];
+  const content: ContentStamp[] = [];
+  for (const seat of o.seats) {
+    const d = heroDef(seat.heroDefId);
+    const id = `hero-${d.id}`;
+    if (units[id]) throw new Error(`${d.name} is already in the party.`);
+    const h: HeroUnit = {
+      id,
+      side: 'hero',
+      defId: d.id,
+      name: d.name,
+      color: d.color,
+      form: d.form,
+      trained: { hp: 0, agi: 0, atk: 0, def: 0 },
+      hp: d.stats.hp.start,
+      pos: null,
+      ko: false,
+      skills: Object.fromEntries(d.skills.map((sk) => [sk.id, { learned: !!sk.starting, spent: false }])),
+      ready: [],
+      stowed: [],
+      snags: 0,
+      innateUp: false,
+      statuses: {},
+    };
+    units[id] = h;
+    party.push(id);
+    content.push({ kind: 'hero', id: d.id, name: d.name, version: d.version, hash: contentHash(d) });
+  }
+  for (const f of Object.values(FOES))
+    content.push({ kind: 'foe', id: f.id, name: f.name, version: f.version, hash: contentHash(f) });
+
+  const rng = new Rng(o.seed);
+  const stacks: GameState['stacks'] = { '1': [], '5': [], '20': [] };
+  for (const f of Object.values(FOES)) {
+    if (f.points === 0) continue;
+    const key = String(f.points) as '1' | '5' | '20';
+    for (let i = 0; i < (COPIES[f.points] ?? 1); i++) stacks[key].push(f.id);
+  }
+  stacks['1'] = rng.shuffle(stacks['1']);
+  stacks['5'] = rng.shuffle(stacks['5']);
+  stacks['20'] = rng.shuffle(stacks['20']);
+
+  const s: GameState = {
+    gameId: o.gameId,
+    mode: o.mode,
+    createdAt: o.now,
+    rng: 0,
+    rollCounter: 0,
+    eventSeq: 0,
+    turnNo: 0,
+    day: o.day,
+    maxDays: 10,
+    seats: o.seats.map((x) => ({ heroId: `hero-${x.heroDefId}`, playerId: x.playerId })),
+    party,
+    units,
+    stacks,
+    battle: null,
+    log: [],
+    content,
+    result: null,
+    endedAt: null,
+    settings: { foeStepMs: o.foeStepMs ?? 750 },
+  };
+  const ctx: Ctx = { s, rng, events: [], now: o.now, actorPlayerId: null, revealed: null };
+  emit(ctx, 'game_started', {
+    mode: o.mode,
+    day: o.day,
+    seed: o.seed,
+    seats: s.seats,
+    heroes: o.seats.map((x) => x.heroDefId),
+    partySize: party.length,
+  });
+  startBattle(ctx, o.day * party.length);
+  s.rng = rng.state;
+  s.log.push(...ctx.events);
+  return { state: s, events: ctx.events };
+}
+
+/** Build a battle queue worth `threat` points (biggest foes first) and put the first foes on the board. */
+export function startBattle(ctx: Ctx, threat: number) {
+  const s = ctx.s;
+  const queue: string[] = [];
+  let left = threat;
+  for (const pts of [20, 5, 1] as const) {
+    const stack = s.stacks[String(pts) as '1' | '5' | '20'];
+    while (left >= pts && stack.length) {
+      queue.push(stack.shift()!);
+      left -= pts;
+    }
+  }
+  if (!queue.length && s.stacks['1'].length) queue.push(s.stacks['1'].shift()!);
+  s.battle = {
+    no: (s.battle?.no ?? 0) + 1,
+    phase: 'deploy',
+    round: 0,
+    order: [],
+    turnIndex: 0,
+    queue,
+    defeated: [],
+    heroTurn: null,
+    foeTurn: null,
+    roundEndPending: false,
+    result: null,
+    threat,
+    startedAt: ctx.now,
+  };
+  emit(ctx, 'battle_started', { threat, queueSize: queue.length, queuePoints: queue.map((id) => foeDef(id).points) });
+  while (s.battle.queue.length && Object.values(s.units).filter((u) => u.side === 'foe' && u.pos && !u.defeated).length < MAX_BOARD_FOES) {
+    placeFoe(ctx, s.battle.queue.shift()!, 'setup');
+  }
+  deployHeroes(s);
+}
+
+export const AVAILABLE_HEROES = () => Object.values(HEROES);
