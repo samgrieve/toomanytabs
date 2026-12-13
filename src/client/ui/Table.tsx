@@ -78,7 +78,7 @@ function TopBar() {
             <i />
             <i />
           </span>
-          <span>Rollbound</span>
+          <span>Too Many Tabs</span>
         </button>
         <span className="chip mono" title={kind === 'local' ? 'Offline table' : 'Room code'}>
           {room.code}
@@ -137,7 +137,7 @@ function downloadLocalGame() {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `rollbound-offline-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `toomanytabs-offline-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

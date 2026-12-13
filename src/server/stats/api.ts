@@ -40,7 +40,7 @@ export async function handleApi(db: DB, req: IncomingMessage, res: ServerRespons
     if (exp) {
       const [, table, fmt] = exp;
       const rows = db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all() as Record<string, unknown>[];
-      const name = `rollbound-${table}-${new Date().toISOString().slice(0, 10)}.${fmt}`;
+      const name = `toomanytabs-${table}-${new Date().toISOString().slice(0, 10)}.${fmt}`;
       const disp = { 'content-disposition': `attachment; filename="${name}"` };
       if (fmt === 'csv') send(res, 200, toCsv(rows), 'text/csv; charset=utf-8', disp);
       else send(res, 200, JSON.stringify(rows, null, 1), 'application/json', disp);
@@ -55,17 +55,17 @@ export async function handleApi(db: DB, req: IncomingMessage, res: ServerRespons
         profiles: db.prepare('SELECT id, name, color, created_at FROM profiles').all(),
       };
       send(res, 200, JSON.stringify(all), 'application/json', {
-        'content-disposition': `attachment; filename="rollbound-all-${new Date().toISOString().slice(0, 10)}.json"`,
+        'content-disposition': `attachment; filename="toomanytabs-all-${new Date().toISOString().slice(0, 10)}.json"`,
       });
       return true;
     }
     if (url.pathname === '/api/backup.db') {
-      const tmp = path.join(os.tmpdir(), `rollbound-backup-${Date.now()}.db`);
+      const tmp = path.join(os.tmpdir(), `toomanytabs-backup-${Date.now()}.db`);
       await db.backup(tmp);
       const buf = fs.readFileSync(tmp);
       fs.rmSync(tmp, { force: true });
       send(res, 200, buf, 'application/octet-stream', {
-        'content-disposition': `attachment; filename="rollbound-${new Date().toISOString().slice(0, 10)}.db"`,
+        'content-disposition': `attachment; filename="toomanytabs-${new Date().toISOString().slice(0, 10)}.db"`,
       });
       return true;
     }

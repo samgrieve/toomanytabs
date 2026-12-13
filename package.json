@@ -1,8 +1,8 @@
 {
-  "name": "rollbound",
+  "name": "toomanytabs",
   "private": true,
   "version": "0.1.0",
-  "description": "An original online dice-building tactical RPG for friends (working title: Rollbound).",
+  "description": "An original online dice-building tactical RPG for friends.",
   "type": "module",
   "engines": {
     "node": ">=22"

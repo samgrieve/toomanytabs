@@ -1,8 +1,8 @@
-# Writing content for Rollbound
+# Writing content for Too Many Tabs
 
-Rollbound's rules engine is driven by data. Every hero, foe, encounter and loot item is a short, typed description, and the engine and table read those descriptions. To add something, write it up in plain English using the templates below and hand it over. It gets encoded into `src/content/` (types in `src/content/schema.ts`).
+The Too Many Tabs rules engine is driven by data. Every hero, foe, encounter and loot item is a short, typed description, and the engine and table read those descriptions. To add something, write it up in plain English using the templates below and hand it over. It gets encoded into `src/content/` (types in `src/content/schema.ts`).
 
-> **Please keep designs your own.** Rollbound shares a *style* of mechanics with other dice-builders, but its heroes, foes, names, text and art must be original. Don't send transcriptions of another game's characters or cards, even renamed.
+> **Please keep designs your own.** Too Many Tabs shares a *style* of mechanics with other dice-builders, but its heroes, foes, names, text and art must be original. Don't send transcriptions of another game's characters or cards, even renamed.
 
 The heroes and foes that ship today (Kip, Bramble, Mire Skulker, …) are **placeholders**. They exist only so the table can be tested, and your designs replace them.
 

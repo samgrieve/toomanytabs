@@ -3,7 +3,7 @@ import type { DB } from './db';
 import { SqliteRecorder, type EventRow } from './recorder';
 
 export interface LocalGameExport {
-  kind: 'rollbound-local-game';
+  kind: 'toomanytabs-local-game';
   version: 1;
   seed: number;
   playerNames: Record<string, string>;
@@ -15,7 +15,7 @@ export interface LocalGameExport {
 
 /** Backfill stats from a game played offline in the browser. Idempotent per game id. */
 export function importLocalGame(db: DB, data: LocalGameExport) {
-  if (data?.kind !== 'rollbound-local-game') throw new Error('Not a local game export.');
+  if (data?.kind !== 'toomanytabs-local-game') throw new Error('Not a local game export.');
   const exists = db.prepare('SELECT 1 FROM games WHERE id = ?').get(data.initial.gameId);
   if (exists) return { imported: false, reason: 'already imported', gameId: data.initial.gameId };
   const rec = new SqliteRecorder(db);
