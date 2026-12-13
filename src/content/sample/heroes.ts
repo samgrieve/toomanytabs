@@ -65,12 +65,9 @@ export const KIP: HeroDef = {
   emblem: 'lantern',
   form: 'ranged',
   blurb: 'Carries a lantern that never quite goes out. Fights from the back line with flares and wards.',
-  stats: {
-    hp: { start: 4, max: 8 },
-    agi: { start: 3, max: 6 },
-    atk: { start: 1, max: 4 },
-    def: { start: 1, max: 4 },
-  },
+  stats: { hp: 4, dex: 3, atk: 1, def: 1 },
+  initiative: [1, 2, 3, 4, 5, 6],
+  complexity: { coop: 2, solo: 2 },
   innate: {
     name: 'Kindle',
     text: 'The first time each battle you bank a snag, bank one extra.',
@@ -166,12 +163,9 @@ export const BRAMBLE: HeroDef = {
   emblem: 'leaf',
   form: 'melee',
   blurb: 'Grew up inside a hedge maze and never fully left. Wears bark, swings a root-knotted maul.',
-  stats: {
-    hp: { start: 6, max: 10 },
-    agi: { start: 2, max: 5 },
-    atk: { start: 2, max: 5 },
-    def: { start: 1, max: 4 },
-  },
+  stats: { hp: 6, dex: 2, atk: 2, def: 1 },
+  initiative: [1, 2, 3, 4, 5, 6],
+  complexity: { coop: 1, solo: 1 },
   innate: {
     name: 'Rootfast',
     text: 'Cannot be moved by foe skills.',

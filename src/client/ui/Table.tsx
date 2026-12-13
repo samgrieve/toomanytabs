@@ -201,7 +201,7 @@ function ActionBar() {
       prompt = ht.targetId ? `Targeting ${v.game.units[ht.targetId]?.name}` : inReach ? 'Choose a target' : 'Move into reach';
       sub = (
         <>
-          Click a glowing space to move, a foe to target, dice to roll. <Kw k="agility">Agility</Kw> left: <b className="mono">{v.agiLeft}</b>
+          Click a glowing space to move, a foe to target, dice to roll. <Kw k="dexterity">Dexterity</Kw> left: <b className="mono">{v.dexLeft}</b>
         </>
       );
       primary = (
@@ -219,10 +219,10 @@ function ActionBar() {
       );
     }
     if (myTurn && !ht.rolled) {
-      const stuck = v.agiLeft <= 0 && ht.selected.length === 0;
+      const stuck = v.dexLeft <= 0 && ht.selected.length === 0;
       if (stuck) {
-        prompt = 'Out of Agility';
-        sub = 'No Agility left to roll dice. End your turn (or undo a move).';
+        prompt = 'Out of Dexterity';
+        sub = 'No Dexterity left to roll dice. End your turn (or undo a move).';
       }
       primary = (
         <>

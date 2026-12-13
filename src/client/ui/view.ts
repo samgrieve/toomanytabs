@@ -1,6 +1,6 @@
 import { useStore } from '../store';
 import {
-  agilityLeft,
+  dexterityLeft,
   currentUnitId,
   seatOf,
   type FoeUnit,
@@ -27,12 +27,12 @@ export function useView() {
   const pinned = viewHeroId && game.units[viewHeroId] ? viewHeroId : undefined;
   const viewId = pinned ?? curHero?.id ?? myHeroes[0] ?? game.party[0];
   const viewHero = game.units[viewId] as HeroUnit;
-  const agiLeft = curHero && ht ? agilityLeft(curHero, ht) : 0;
+  const dexLeft = curHero && ht ? dexterityLeft(curHero, ht) : 0;
   const playerOf = (heroId: string) => {
     const pid = seatOf(game, heroId);
     return room?.players.find((p) => p.id === pid) ?? null;
   };
-  return { game, me, room, b, curId, cur, curHero, curFoe, ht, ft, myTurn, myHeroes, viewHero, agiLeft, playerOf };
+  return { game, me, room, b, curId, cur, curHero, curFoe, ht, ft, myTurn, myHeroes, viewHero, dexLeft, playerOf };
 }
 
 export const ROW_NAMES = ['Foe back', 'Foe front', 'Front', 'Back'];

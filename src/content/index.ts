@@ -1,4 +1,4 @@
-import type { DieDef, FoeDef, HeroDef } from './schema';
+import type { DieDef, Face, FoeDef, HeroDef } from './schema';
 import { SAMPLE_HEROES } from './sample/heroes';
 import { SAMPLE_FOES } from './sample/foes';
 import { CORE_DICE } from '../engine/dice';
@@ -8,7 +8,24 @@ export const HEROES: Record<string, HeroDef> = Object.fromEntries(SAMPLE_HEROES.
 export const FOES: Record<string, FoeDef> = Object.fromEntries(SAMPLE_FOES.map((f) => [f.id, f]));
 
 export const ALL_DICE: Record<string, DieDef> = { ...CORE_DICE };
-for (const h of SAMPLE_HEROES) for (const s of h.skills) ALL_DICE[s.die.id] = s.die;
+for (const h of SAMPLE_HEROES) {
+  ALL_DICE[initiativeDieId(h.id)] = initiativeDie(h);
+  for (const s of h.skills) ALL_DICE[s.die.id] = s.die;
+}
+
+export function initiativeDieId(heroId: string): string {
+  return `ini-${heroId}`;
+}
+
+/** Each hero rolls their own initiative die, built from the six values in their write-up. */
+export function initiativeDie(h: HeroDef): DieDef {
+  return {
+    id: initiativeDieId(h.id),
+    name: `${h.name}'s initiative die`,
+    kind: 'ini',
+    faces: h.initiative.map((value) => ({ kind: 'ini', value }) as Face) as DieDef['faces'],
+  };
+}
 
 export function hero(id: string): HeroDef {
   const h = HEROES[id];

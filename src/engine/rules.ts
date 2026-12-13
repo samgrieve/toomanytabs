@@ -1,6 +1,6 @@
 import type { EffectSpec, EffectTarget, Face } from '../content/schema';
-import { hero as heroDef, foe as foeDef, die as dieDef } from '../content';
-import { ATTACK_DIE, DEFENSE_DIE, INITIATIVE_DIE, dieExpectation, faceValue, rollDie } from './dice';
+import { hero as heroDef, foe as foeDef, die as dieDef, initiativeDieId } from '../content';
+import { ATTACK_DIE, DEFENSE_DIE, dieExpectation, faceValue, rollDie } from './dice';
 import { COLS, ROW, boardUnits, distances, isAdjacent, key, samePos, shortestPath, strikeCells, unitAt } from './grid';
 import {
   ATTRITION_FROM_ROUND,
@@ -9,7 +9,7 @@ import {
   LOG_CAP,
   MAX_BOARD_FOES,
   READY_SLOTS,
-  agilityLeft,
+  dexterityLeft,
   boardFoes,
   boardHeroes,
   currentUnitId,
@@ -181,7 +181,7 @@ function reduce(ctx: Ctx, action: Action, actor: Actor) {
       const diag = diagonalAllowed(s);
       const dist = distances(s, h.pos!, h.id, diag).get(key(action.to));
       if (dist === undefined || dist === 0) fail('No route to that space.');
-      if (dist > agilityLeft(h, t)) fail(`That costs ${dist} Agility; you have ${agilityLeft(h, t)} left.`);
+      if (dist > dexterityLeft(h, t)) fail(`That costs ${dist} Dexterity; you have ${dexterityLeft(h, t)} left.`);
       const from = h.pos;
       h.pos = { ...action.to };
       t.moved += dist;
@@ -211,7 +211,7 @@ function reduce(ctx: Ctx, action: Action, actor: Actor) {
     case 'select-die': {
       const { h, t } = heroTurn(ctx, action.unitId);
       if (t.rolled) fail('You have already rolled this turn.');
-      if (agilityLeft(h, t) <= 0) fail('No Agility left to roll more dice.');
+      if (dexterityLeft(h, t) <= 0) fail('No Dexterity left to roll more dice.');
       if (!rollableDice(h).some((d) => sameDie(d, action.die))) fail('That die is not available.');
       if (t.selected.some((d) => sameDie(d, action.die))) fail('Already selected.');
       t.selected.push(action.die);
@@ -776,8 +776,9 @@ function beginBattle(ctx: Ctx) {
   s.party.forEach((id, i) => {
     const h = s.units[id] as HeroUnit;
     if (h.ko || !h.pos) return;
-    const r = rollDie(ctx.rng, INITIATIVE_DIE);
-    emit(ctx, 'dice_rolled', { purpose: 'initiative', dice: [diceRecord(INITIATIVE_DIE.id, r.faceIndex, r.face)] }, h.id);
+    const iniDie = dieDef(initiativeDieId(h.defId));
+    const r = rollDie(ctx.rng, iniDie);
+    emit(ctx, 'dice_rolled', { purpose: 'initiative', dice: [diceRecord(iniDie.id, r.faceIndex, r.face)] }, h.id);
     rolls.push({ id, ini: faceValue(r.face), side: 'hero', tie: i });
     // Placeholder innate (Bramble, awakened): start with a 1-point bark ward.
     if (h.defId === 'bramble' && h.innateUp && h.ready.length < READY_SLOTS) h.ready.push({ value: 1, source: 'skill', label: 'Deep Roots' });

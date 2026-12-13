@@ -7,7 +7,8 @@
  */
 
 export type AttackForm = 'melee' | 'ranged';
-export type StatKey = 'hp' | 'agi' | 'atk' | 'def';
+export type StatKey = 'hp' | 'dex' | 'atk' | 'def';
+export type Complexity = 1 | 2 | 3 | 4;
 
 /** Who an effect lands on. "target" = the unit the hero targeted this turn. */
 export type EffectTarget =
@@ -88,7 +89,12 @@ export interface HeroDef {
   emblem: string;
   form: AttackForm;
   blurb: string;
-  stats: Record<StatKey, { start: number; max: number }>;
+  /** Starting stats. There is no cap: training can raise a stat as high as it goes. */
+  stats: Record<StatKey, number>;
+  /** The six faces of this hero's own initiative die, rolled at the start of each battle. */
+  initiative: [number, number, number, number, number, number];
+  /** How hard the hero is to play well, 1 (simple) to 4 (demanding), in a group and alone. */
+  complexity: { coop: Complexity; solo: Complexity };
   innate: { name: string; text: string; upgradedName: string; upgradedText: string };
   branches: { id: string; name: string; color: string }[];
   skills: SkillNodeDef[];

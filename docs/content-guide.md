@@ -13,7 +13,7 @@ The heroes and foes that ship today (Kip, Bramble, Mire Skulker, …) are **plac
 | Term | Meaning |
 |---|---|
 | **Health** | Hit points. 0 = knocked out. |
-| **Agility** | Dice you can roll per turn *and* spaces you can move. Each step or die costs 1. |
+| **Dexterity** | Dice you can roll per turn *and* spaces you can move. Each step or die costs 1. |
 | **Attack** | How many Attack dice you own. |
 | **Defense** | How many Defense dice you own. |
 | **Skill die** | A custom six-sided die that comes with a skill. Rolling it is optional; you choose which dice to roll each turn. |
@@ -23,7 +23,8 @@ The heroes and foes that ship today (Kip, Bramble, Mire Skulker, …) are **plac
 | **Ready / Stowed** | Armor and ward slots. Ready (4) soaks damage now; Stowed (2) carries between battles. |
 | **Spent** | A skill die that was used is spent until the battle ends. |
 | **Melee / Ranged** | Melee strikes adjacent foes; ranged strikes anything in its lane line of sight (see *Board*). |
-| **Initiative** | Turn order. Heroes roll an initiative die each battle; foes have a fixed number. |
+| **Initiative** | Turn order. Each hero rolls their own six-sided initiative die each battle; foes have a fixed number. |
+| **Complexity** | How demanding a hero is to play well, 1 (simple) to 4 (demanding), scored separately for co-op and solo. |
 | **Threat** | Battle size in points: `day × party size` (encounters can scale it). |
 | **Foe points** | 1, 5 or 20. The queue is built biggest-first to fill the threat. At most 4 foes are on the board. |
 | **Attrition** | From round 6 everyone loses 1 Health per round and may move diagonally. |
@@ -42,11 +43,17 @@ Emblem idea:     (one object: lantern, leaf, anvil, …; I'll draw an original i
 Attack form:     melee | ranged
 Blurb:           (one or two sentences of flavour)
 
-Stats            start   max
-  Health           4      7
-  Agility          3      5
-  Attack           1      4
-  Defense          1      4
+Starting stats (no maximum; training can keep raising them):
+  Health           4
+  Dexterity        3
+  Attack           1
+  Defense          1
+
+Initiative die:  (six values, one per face, e.g. 1, 2, 3, 3, 4, 5)
+
+Complexity (1 = simple, 4 = demanding):
+  Co-op            2
+  Solo             3
 
 Innate:          <name> — <what it does>
 Awakened innate: <name> — <what it does once upgraded>
@@ -80,7 +87,9 @@ A complete example (made up purely for illustration):
 Name: Wren          Title: Tidecaller     Colour: #4fb3d9   Emblem: shell
 Form: ranged
 Blurb: Hums to the sea; the sea hums back.
-Stats: Health 4/6, Agility 3/5, Attack 1/3, Defense 1/4
+Stats: Health 4, Dexterity 3, Attack 1, Defense 1
+Initiative die: 2, 3, 3, 4, 4, 5
+Complexity: co-op 2, solo 3
 Innate: Undertow: the first foe you damage each battle can't move on its next turn.
 Awakened: Riptide: every foe you damage can't move on its next turn.
 Branches: Brine (teal), Foam (white)

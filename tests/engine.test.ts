@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Rng, SYSTEM, chooseFoeTargets, createGame, distances, key, shortestPath, type FoeUnit } from '../src/engine';
+import { GameSession, Rng, SYSTEM, chooseFoeTargets, createGame, distances, getHero, key, shortestPath, stat, type FoeUnit } from '../src/engine';
+import { HEROES, hero, initiativeDieId } from '../src/content';
 import { botTurn, newSession, playToEnd, runAuto } from './helpers';
 
 describe('rng', () => {
@@ -152,7 +153,7 @@ describe('permissions', () => {
     expect(s.dispatch({ type: 'end-turn', unitId: id }, 'stranger', 3000).ok).toBe(false);
   });
 
-  it('heroes cannot move after rolling or spend more Agility than they have', () => {
+  it('heroes cannot move after rolling or spend more Dexterity than they have', () => {
     const s = newSession(21);
     s.dispatch({ type: 'begin-battle' }, 'p1', 1500);
     runAuto(s);
@@ -196,5 +197,45 @@ describe('battles', () => {
     const pts = ev.data.queuePoints as number[];
     expect(pts.reduce((a, b) => a + b, 0)).toBe(6);
     expect(pts).toEqual([...pts].sort((a, b) => b - a));
+  });
+});
+
+describe('hero format', () => {
+  it('heroes roll their own initiative die', () => {
+    const s = newSession(11);
+    s.dispatch({ type: 'begin-battle' }, 'p1', 1500);
+    const rolls = s.state.log.filter((e) => e.type === 'dice_rolled' && e.data.purpose === 'initiative');
+    expect(rolls.map((e) => e.actorUnitId).sort()).toEqual(['hero-bramble', 'hero-kip']);
+    for (const e of rolls) {
+      const d = (e.data.dice as { dieId: string; value: number }[])[0];
+      const h = hero(e.actorUnitId!.slice(5));
+      expect(d.dieId).toBe(initiativeDieId(h.id));
+      expect(h.initiative).toContain(d.value);
+    }
+  });
+
+  it('has no stat cap', () => {
+    const s = newSession(3);
+    const kip = getHero(s.state, 'hero-kip');
+    kip.trained.atk = 20;
+    kip.trained.dex = 20;
+    expect(stat(kip, 'atk')).toBe(hero('kip').stats.atk + 20);
+    expect(stat(kip, 'dex')).toBe(hero('kip').stats.dex + 20);
+  });
+
+  it('every hero has six initiative faces and complexity scores of 1 to 4', () => {
+    for (const h of Object.values(HEROES)) {
+      expect(h.initiative).toHaveLength(6);
+      for (const c of [h.complexity.coop, h.complexity.solo]) expect([1, 2, 3, 4]).toContain(c);
+    }
+  });
+
+  it('loads older saves that stored Agility training', () => {
+    const data = structuredClone(newSession(3).data);
+    const t = data.state.units['hero-kip'].side === 'hero' ? (data.state.units['hero-kip'].trained as Record<string, number>) : {};
+    delete t.dex;
+    t.agi = 2;
+    const s = new GameSession(data);
+    expect(getHero(s.state, 'hero-kip').trained).toEqual({ hp: 0, dex: 2, atk: 0, def: 0 });
   });
 });

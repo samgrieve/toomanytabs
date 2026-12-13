@@ -1,7 +1,7 @@
 import { describeAction } from './describe';
 import { RuleError } from './helpers';
 import { apply, nextAutoAction } from './rules';
-import { SYSTEM, type Action, type GameEvent, type GameState, type PlayerId } from './types';
+import { SYSTEM, type Action, type GameEvent, type GameState, type HeroUnit, type PlayerId } from './types';
 
 export interface UndoEntry {
   actionId: number;
@@ -52,7 +52,7 @@ export class GameSession {
     data: SessionData,
     public listener: SessionListener = {},
   ) {
-    this.data = data;
+    this.data = migrateSession(data);
   }
 
   static start(state: GameState, lockReason = 'the battle was set up'): GameSession {
@@ -137,4 +137,23 @@ export class GameSession {
       lockReason: this.data.lock?.reason ?? null,
     };
   }
+}
+
+/** Saves made before Agility was renamed Dexterity store trained points under `agi`. */
+function migrateState(s: GameState): GameState {
+  for (const u of Object.values(s.units)) {
+    if (u.side !== 'hero') continue;
+    const t = u.trained as HeroUnit['trained'] & { agi?: number };
+    if (t.agi !== undefined) {
+      t.dex = (t.dex ?? 0) + t.agi;
+      delete t.agi;
+    }
+  }
+  return s;
+}
+
+export function migrateSession(d: SessionData): SessionData {
+  migrateState(d.state);
+  for (const u of d.undo) migrateState(u.before);
+  return d;
 }

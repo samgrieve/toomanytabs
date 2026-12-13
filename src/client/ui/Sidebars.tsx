@@ -254,7 +254,7 @@ export function describeEvent(s: GameState, e: GameEvent, detail: boolean): { ic
     case 'turn_started':
       return detail ? { icon: 'bolt', text: `${nm(s, d.unitId)}'s turn.`, cls: d.side } : null;
     case 'moved':
-      return detail || !e.actorUnitId ? { icon: 'agi', text: `${nm(s, e.actorUnitId ?? d.unitId)} moves ${d.cost}.`, cls: e.actorUnitId ? 'hero' : 'foe' } : null;
+      return detail || !e.actorUnitId ? { icon: 'dex', text: `${nm(s, e.actorUnitId ?? d.unitId)} moves ${d.cost}.`, cls: e.actorUnitId ? 'hero' : 'foe' } : null;
     case 'targeted':
       return detail ? { icon: 'target', text: `${actor} targets ${nm(s, d.targetId)}.`, cls: 'hero' } : null;
     case 'dice_rolled': {
