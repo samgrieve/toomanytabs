@@ -10,7 +10,7 @@ import { importLocalGame } from './importer';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const here = path.dirname(fileURLToPath(import.meta.url));
-const CLIENT_DIR = process.env.ROLLBOUND_CLIENT ?? path.resolve(here, '../client');
+const CLIENT_DIR = process.env.TOOMANYTABS_CLIENT ?? path.resolve(here, '../client');
 
 const db = openDb();
 const hub = new Hub(db);
@@ -60,14 +60,14 @@ const server = http.createServer(async (req, res) => {
       }
       res.writeHead(200, {
         'content-type': 'application/json',
-        'content-disposition': `attachment; filename="rollbound-room-${room.code}.json"`,
+        'content-disposition': `attachment; filename="toomanytabs-room-${room.code}.json"`,
       });
-      res.end(JSON.stringify({ kind: 'rollbound-room', version: 1, room: room.toData() }));
+      res.end(JSON.stringify({ kind: 'toomanytabs-room', version: 1, room: room.toData() }));
       return true;
     }
     if (url.pathname === '/api/rooms/load' && req.method === 'POST') {
       const body = JSON.parse(await readBody(req));
-      if (body?.kind !== 'rollbound-room') throw new Error('Not a room save file.');
+      if (body?.kind !== 'toomanytabs-room') throw new Error('Not a room save file.');
       const data = body.room;
       let code = data.code as string;
       while (hub.rooms.has(code)) code = code.slice(0, 4) + String.fromCharCode(65 + Math.floor(Math.random() * 26));
@@ -115,5 +115,5 @@ process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
 server.listen(PORT, () => {
-  console.log(`Rollbound server on http://localhost:${PORT}  (db: ${db.name})`);
+  console.log(`Too Many Tabs server on http://localhost:${PORT}  (db: ${db.name})`);
 });

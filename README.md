@@ -1,6 +1,6 @@
-# Rollbound
+# Too Many Tabs
 
-*Working title.* An original, online dice-building tactics game for you and your friends, playable in the browser. It keeps full stats for the nerds at the table.
+An original, online dice-building tactics game for you and your friends, playable in the browser. It keeps full stats for the nerds at the table.
 
 - **Rules enforced, casual undo.** The engine runs every rule. Undo is free until something irreversible happens, such as dice being rolled or a foe being revealed. After that, **Table tweak** lets anyone fix a mistake: adjust health or snags, or move a token. Every tweak is logged and can be undone.
 - **Online from the start.** One player creates a room and friends join with a 5-letter code. The server is authoritative, so dice can't desync. Rooms survive server restarts.
@@ -31,14 +31,14 @@ npm start
 | Env var | Default | What it does |
 |---|---|---|
 | `PORT` | `8787` | HTTP + WebSocket port |
-| `ROLLBOUND_DB` | `data/rollbound.db` | SQLite file for profiles, rooms and stats |
-| `ROLLBOUND_CLIENT` | `dist/client` | Built client to serve |
+| `TOOMANYTABS_DB` | `data/toomanytabs.db` | SQLite file for profiles, rooms and stats |
+| `TOOMANYTABS_CLIENT` | `dist/client` | Built client to serve |
 
 ### Docker
 
 ```bash
-docker build -t rollbound .
-docker run -p 8787:8787 -v rollbound-data:/data rollbound
+docker build -t toomanytabs .
+docker run -p 8787:8787 -v toomanytabs-data:/data toomanytabs
 ```
 
 ## Playing online with friends

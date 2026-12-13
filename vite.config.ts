@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-const SERVER = process.env.ROLLBOUND_SERVER ?? 'http://localhost:8787';
+const SERVER = process.env.TOOMANYTABS_SERVER ?? 'http://localhost:8787';
 
 export default defineConfig({
   root: 'src/client',

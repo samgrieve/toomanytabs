@@ -52,11 +52,12 @@ interface Store {
   set(p: Partial<Store>): void;
 }
 
-const PROFILE_KEY = 'rollbound.profile';
+const PROFILE_KEY = 'toomanytabs.profile';
 
 function loadProfile(): Profile {
   try {
-    const raw = localStorage.getItem(PROFILE_KEY);
+    // Profiles saved before the rename live under the old key.
+    const raw = localStorage.getItem(PROFILE_KEY) ?? localStorage.getItem('rollbound.profile');
     if (raw) {
       const p = JSON.parse(raw) as Profile;
       if (p.id && p.name) return p;

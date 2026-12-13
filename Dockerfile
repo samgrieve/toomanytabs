@@ -1,5 +1,5 @@
-# Rollbound: one container serves the web client, the WebSocket rooms and the stats API.
-# Stats live in SQLite at /data/rollbound.db, so mount a persistent volume at /data.
+# Too Many Tabs: one container serves the web client, the WebSocket rooms and the stats API.
+# Stats live in SQLite at /data/toomanytabs.db, so mount a persistent volume at /data.
 
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
@@ -12,7 +12,7 @@ FROM node:22-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=8787 \
-    ROLLBOUND_DB=/data/rollbound.db
+    TOOMANYTABS_DB=/data/toomanytabs.db
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist

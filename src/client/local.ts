@@ -4,7 +4,7 @@ import type { ClientMsg, RoomOptions, RoomView, ServerMsg } from '../shared/prot
 import type { Transport } from './store';
 import { useStore } from './store';
 
-const KEY = 'rollbound.local';
+const KEY = 'toomanytabs.local';
 
 interface LocalEventRow {
   action_id: number;
@@ -209,7 +209,7 @@ export class LocalHost implements Transport {
     if (!this.data.initial || this.data.seed === null) return null;
     const me = this.me();
     return {
-      kind: 'rollbound-local-game' as const,
+      kind: 'toomanytabs-local-game' as const,
       version: 1 as const,
       seed: this.data.seed,
       playerNames: { [me.id]: me.name || 'You' },

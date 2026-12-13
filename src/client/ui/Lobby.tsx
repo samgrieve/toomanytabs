@@ -94,7 +94,7 @@ export function Home() {
             <i />
             <i />
           </span>
-          <h1>Rollbound</h1>
+          <h1>Too Many Tabs</h1>
         </div>
         <p className="tagline">A dice-building tactics adventure for you and your friends.</p>
         <span className="chip" style={{ marginTop: 6 }}>
@@ -157,9 +157,9 @@ export function Home() {
                   try {
                     kind = JSON.parse(text)?.kind;
                   } catch {
-                    return useStore.getState().toast('That file isn’t a Rollbound save.', 'error');
+                    return useStore.getState().toast('That file isn’t a Too Many Tabs save.', 'error');
                   }
-                  if (kind === 'rollbound-local-game') {
+                  if (kind === 'toomanytabs-local-game') {
                     // An offline game: add it to the Ledger.
                     const res = await fetch('/api/import-local', { method: 'POST', body: text });
                     const body = await res.json().catch(() => ({}));
@@ -180,7 +180,7 @@ export function Home() {
         </section>
       </motion.div>
       <p className="home-foot muted">
-        Working title. Heroes and foes in this build are placeholders; your own designs replace them.
+        Heroes and foes in this build are placeholders; your own designs replace them.
       </p>
     </div>
   );
