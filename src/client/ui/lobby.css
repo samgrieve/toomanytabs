@@ -1,0 +1,310 @@
+/* ================= Home ================= */
+.home {
+  height: 100%;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 7vh 24px 32px;
+  gap: 32px;
+}
+.home-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.tagline {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 19px;
+  color: var(--ink-2);
+  font-style: italic;
+}
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(320px, 420px));
+  gap: 18px;
+}
+.home-card {
+  padding-bottom: 16px;
+}
+.profile-card {
+  padding: 4px 16px 0;
+}
+.profile-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+}
+.avatar.big {
+  width: 54px;
+  height: 54px;
+  font-size: 22px;
+  font-family: var(--font-display);
+}
+.label {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.swatches {
+  display: flex;
+  gap: 8px;
+  margin: 14px 0 10px;
+}
+.swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.2);
+  transition: transform 0.1s;
+}
+.swatch:hover {
+  transform: scale(1.1);
+}
+.swatch.on {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px var(--bg-0) inset;
+}
+.profile-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+}
+.play-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 16px 0;
+}
+.join-row {
+  display: flex;
+  gap: 8px;
+}
+.join-row input {
+  flex: 1;
+  height: 44px;
+  letter-spacing: 0.3em;
+  text-align: center;
+  font-size: 16px;
+}
+.hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--amber);
+}
+.play-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.home-foot {
+  font-size: 12px;
+  margin-top: auto;
+}
+
+/* ================= Room lobby ================= */
+.room-lobby {
+  height: 100%;
+  overflow: auto;
+  padding: 14px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.lobby-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.room-code {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.room-code b {
+  font-size: 28px;
+  letter-spacing: 0.2em;
+  color: var(--cream);
+}
+.lobby-body {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 20px;
+  align-items: start;
+  max-width: 1280px;
+  width: 100%;
+  margin: 0 auto;
+}
+.player-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 12px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.player-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.pname {
+  font-weight: 600;
+}
+.heroes-claimed {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+}
+.lobby-options {
+  padding: 8px 14px 14px;
+  border-top: 1px solid var(--line);
+}
+.opt {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  margin: 8px 0;
+}
+.opt b {
+  font-size: 12px;
+  text-align: right;
+  color: var(--ink-2);
+}
+.opt input[type='range'] {
+  accent-color: var(--copper);
+  min-width: 0;
+  width: 100%;
+}
+.lobby-heroes h2 {
+  font-size: 28px;
+}
+.hero-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.hero-card {
+  --hc: #888;
+  position: relative;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1.5px solid color-mix(in srgb, var(--hc) 30%, var(--line));
+  background:
+    radial-gradient(500px 200px at 0% 0%, color-mix(in srgb, var(--hc) 12%, transparent), transparent 70%),
+    linear-gradient(180deg, rgba(34, 45, 55, 0.7), rgba(19, 26, 32, 0.9));
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hero-card.mine {
+  border-color: var(--hc);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--hc) 20%, transparent),
+    var(--shadow);
+}
+.hero-card.taken {
+  opacity: 0.75;
+}
+.hero-card-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.hero-card h3 {
+  font-size: 24px;
+}
+.hero-card-top .muted {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.hero-blurb {
+  margin: 0;
+  color: var(--ink-2);
+  font-style: italic;
+  font-family: var(--font-display);
+}
+.hero-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.hs {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.2);
+}
+.hs b {
+  font-size: 18px;
+  font-family: var(--font-mono);
+}
+.hs span {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.hs-hp svg {
+  color: #ff7b7b;
+}
+.hs-agi svg {
+  color: var(--amber);
+}
+.hs-atk svg {
+  color: #f0a78a;
+}
+.hs-def svg {
+  color: var(--info);
+}
+.hero-innate {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.hero-skills {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hero-skill {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.hero-card-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 4px;
+}
+.claimed-by {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.start-row {
+  margin-top: 18px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+}

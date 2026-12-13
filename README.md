@@ -1,1 +1,77 @@
-# toomanytabs
+# Rollbound
+
+*Working title.* An original, online dice-building tactics game for you and your friends, playable in the browser. It keeps full stats for the nerds at the table.
+
+- **Rules enforced, casual undo.** The engine runs every rule. Undo is free until something irreversible happens, such as dice being rolled or a foe being revealed. After that, **Table tweak** lets anyone fix a mistake: adjust health or snags, or move a token. Every tweak is logged and can be undone.
+- **Online from the start.** One player creates a room and friends join with a 5-letter code. The server is authoritative, so dice can't desync. Rooms survive server restarts.
+- **The Ledger.** Every game is recorded as an event log. It tracks win rates per player, per hero and per player × hero (with confidence intervals), dice luck against expectation, damage, healing, KOs, undo and tweak counts, MVPs and nemeses, and has a play-by-play replay of each game. You can export everything as CSV, JSON or a full database backup.
+
+The heroes and foes in this build are **placeholders**. Your own designs replace them: see [`docs/content-guide.md`](docs/content-guide.md) for the write-up template.
+
+## Run it locally
+
+You need Node 22+.
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. The Vite dev server proxies `/ws` and `/api` to the game server on port 8787. To play with a friend on the same network, share `http://<your-ip>:5173` and the room code.
+
+### Production build
+
+```bash
+npm run build
+npm start
+```
+
+`npm start` serves everything (client, WebSockets, stats API) from one process on `PORT` (default 8787).
+
+| Env var | Default | What it does |
+|---|---|---|
+| `PORT` | `8787` | HTTP + WebSocket port |
+| `ROLLBOUND_DB` | `data/rollbound.db` | SQLite file for profiles, rooms and stats |
+| `ROLLBOUND_CLIENT` | `dist/client` | Built client to serve |
+
+### Docker
+
+```bash
+docker build -t rollbound .
+docker run -p 8787:8787 -v rollbound-data:/data rollbound
+```
+
+## Playing online with friends
+
+Any small Node host that keeps a **persistent disk** works, such as Fly.io, Railway or Render with a volume, or a home server. The stats database is a single SQLite file, so it must sit on a disk that survives redeploys. Mount it at `/data` with the Dockerfile above. The Ledger also has a **Database backup** download.
+
+## Playing solo
+
+Create a room, claim as many heroes as you like and start. Solo games count in the Ledger. **Play offline** runs the engine in your browser with no server. Those games stay out of the Ledger unless you import the save later.
+
+## Keyboard
+
+| Key | Action |
+|---|---|
+| `Z` / `Shift+Z` | Undo / redo |
+| `Space` | Roll the picked dice |
+| `E` | End turn |
+| `Esc` | Cancel a selection |
+
+## Tests
+
+```bash
+npm test
+```
+
+The engine tests cover RNG determinism, pathing, initiative, undo locks and exact restores, permissions, and full simulated battles. The recorder tests cover undone events being excluded from stats, player × hero attribution, content hashes and dice-luck maths.
+
+## Layout
+
+```
+src/engine/    pure rules engine shared by client and server (seeded RNG, undo checkpoints)
+src/content/   typed content schema + placeholder heroes and foes
+src/server/    HTTP + WebSocket rooms, SQLite persistence, event recorder, stats API
+src/client/    React table, lobby and Ledger
+docs/          content write-up guide
+```
