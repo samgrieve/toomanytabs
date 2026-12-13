@@ -69,7 +69,7 @@ const MIGRATIONS: string[] = [
   `,
 ];
 
-export function openDb(file = process.env.ROLLBOUND_DB ?? path.resolve('data/rollbound.db')): DB {
+export function openDb(file = process.env.TOOMANYTABS_DB ?? path.resolve('data/toomanytabs.db')): DB {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new Database(file);
   db.pragma('journal_mode = WAL');

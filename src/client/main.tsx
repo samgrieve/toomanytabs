@@ -16,6 +16,6 @@ import { App } from './App';
 import { useStore } from './store';
 
 // Handy for debugging and the end-to-end tests. The server is authoritative, so this grants nothing.
-(window as unknown as { rollbound: unknown }).rollbound = { store: useStore };
+(window as unknown as { toomanytabs: unknown }).toomanytabs = { store: useStore };
 
 createRoot(document.getElementById('root')!).render(<App />);
