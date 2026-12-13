@@ -19,7 +19,7 @@ export function fail(message: string): never {
 
 export function stat(h: HeroUnit, k: StatKey): number {
   const d = heroDef(h.defId);
-  return Math.min(d.stats[k].start + h.trained[k], d.stats[k].max);
+  return d.stats[k] + h.trained[k];
 }
 
 export const maxHp = (h: HeroUnit) => stat(h, 'hp');
@@ -68,8 +68,8 @@ export function defDiceAvailable(h: HeroUnit): number {
   return Math.max(0, stat(h, 'def') - slotted);
 }
 
-export function agilityLeft(h: HeroUnit, t: HeroTurn): number {
-  return stat(h, 'agi') - t.moved - t.selected.length;
+export function dexterityLeft(h: HeroUnit, t: HeroTurn): number {
+  return stat(h, 'dex') - t.moved - t.selected.length;
 }
 
 export function sameDie(a: DieRef, b: DieRef): boolean {
@@ -78,7 +78,7 @@ export function sameDie(a: DieRef, b: DieRef): boolean {
   return (a as { index: number }).index === (b as { index: number }).index;
 }
 
-/** All dice the hero could add to this turn's roll (ignores the Agility budget). */
+/** All dice the hero could add to this turn's roll (ignores the Dexterity budget). */
 export function rollableDice(h: HeroUnit): DieRef[] {
   const out: DieRef[] = [];
   for (let i = 0; i < stat(h, 'atk'); i++) out.push({ kind: 'atk', index: i });

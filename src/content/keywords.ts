@@ -6,10 +6,10 @@ export interface Keyword {
 }
 
 export const KEYWORDS: Record<string, Keyword> = {
-  agility: {
-    term: 'Agility',
-    icon: 'agi',
-    text: 'Your budget each turn. Every space you move and every die you roll costs 1 Agility.',
+  dexterity: {
+    term: 'Dexterity',
+    icon: 'dex',
+    text: 'Your budget each turn. Every space you move and every die you roll costs 1 Dexterity.',
   },
   attack: {
     term: 'Attack',
@@ -46,7 +46,7 @@ export const KEYWORDS: Record<string, Keyword> = {
   ranged: { term: 'Ranged', icon: 'ranged', text: 'Can target any unit on the board. Ranged foes never move.' },
   initiative: {
     term: 'Initiative',
-    text: 'Turn order, top to bottom. Heroes roll for their spot when a battle begins; foes use their printed value.',
+    text: 'Turn order, top to bottom. Each hero rolls their own initiative die when a battle begins; foes use their printed value.',
   },
   attrition: {
     term: 'Attrition',

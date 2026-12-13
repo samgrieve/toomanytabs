@@ -1,7 +1,7 @@
 import {
   GameSession,
   SYSTEM,
-  agilityLeft,
+  dexterityLeft,
   boardFoes,
   createGame,
   distances,
@@ -42,7 +42,7 @@ export function botTurn(s: GameSession, now = 3000) {
     const d = distances(st, h.pos!, h.id, false);
     let best: { k: string; cost: number; score: number } | null = null;
     for (const [k, cost] of d) {
-      if (cost === 0 || cost > agilityLeft(h, t) - 1) continue;
+      if (cost === 0 || cost > dexterityLeft(h, t) - 1) continue;
       const p = fromKey(k);
       const adj = boardFoes(st).some((f) => Math.abs(f.pos!.col - p.col) + Math.abs(f.pos!.row - p.row) === 1);
       const score = (adj ? 100 : 0) - cost - p.row;
@@ -56,7 +56,7 @@ export function botTurn(s: GameSession, now = 3000) {
   if (target) s.dispatch({ type: 'target', unitId: id, targetId: target.id }, pid, now);
   for (const d of rollableDice(getHero(s.state, id))) {
     const t2 = s.state.battle!.heroTurn!;
-    if (agilityLeft(getHero(s.state, id), t2) <= 0) break;
+    if (dexterityLeft(getHero(s.state, id), t2) <= 0) break;
     s.dispatch({ type: 'select-die', unitId: id, die: d }, pid, now);
   }
   if (s.state.battle?.heroTurn?.selected.length) s.dispatch({ type: 'roll', unitId: id }, pid, now);

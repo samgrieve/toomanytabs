@@ -5,7 +5,7 @@ import { PLAYER_COLORS } from '../../shared/protocol';
 import { saveProfile, useStore } from '../store';
 import { go } from '../App';
 import { Icon } from './icons';
-import { Emblem, HeroDieFaces } from './bits';
+import { Emblem, HeroDieFaces, Pips } from './bits';
 import { Kw, Tip } from './Tip';
 
 function ProfileCard() {
@@ -306,13 +306,31 @@ export function RoomLobby() {
                   </div>
                   <p className="hero-blurb">{h.blurb}</p>
                   <div className="hero-stats">
-                    {(['hp', 'agi', 'atk', 'def'] as const).map((k) => (
+                    {(['hp', 'dex', 'atk', 'def'] as const).map((k) => (
                       <div key={k} className={`hs hs-${k}`}>
                         <Icon name={k} size={14} />
-                        <b>{h.stats[k].start}</b>
-                        <span>{{ hp: 'Health', agi: 'Agility', atk: 'Attack', def: 'Defense' }[k]}</span>
+                        <b>{h.stats[k]}</b>
+                        <span>{{ hp: 'Health', dex: 'Dexterity', atk: 'Attack', def: 'Defense' }[k]}</span>
                       </div>
                     ))}
+                  </div>
+                  <div className="hero-meta">
+                    <Tip content={<><b>Initiative die</b>The six faces {h.name} rolls for turn order at the start of each battle.</>}>
+                      <span className="hm-ini">
+                        Initiative
+                        <span className="mono">{h.initiative.join(' ')}</span>
+                      </span>
+                    </Tip>
+                    <Tip content={<><b>Co-op complexity</b>How demanding {h.name} is to play well in a group: 1 simple, 4 demanding.</>}>
+                      <span className="hm-cx">
+                        Co-op <Pips n={h.complexity.coop} max={4} cls="tiny complexity" />
+                      </span>
+                    </Tip>
+                    <Tip content={<><b>Solo complexity</b>How demanding {h.name} is to play well alone: 1 simple, 4 demanding.</>}>
+                      <span className="hm-cx">
+                        Solo <Pips n={h.complexity.solo} max={4} cls="tiny complexity" />
+                      </span>
+                    </Tip>
                   </div>
                   <div className="hero-innate">
                     <b>{h.innate.name}</b> — {h.innate.text}

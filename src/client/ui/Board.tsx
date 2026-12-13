@@ -61,10 +61,10 @@ export function Board() {
     }
     if (myTurn && curHero && ht && !ht.rolled && !pending && !tweak) {
       const d = distances(game, curHero.pos!, curHero.id, diagonalAllowed(game));
-      for (const [k, cost] of d) if (cost > 0 && cost <= v.agiLeft) m.set(k, { kind: 'move', cost });
+      for (const [k, cost] of d) if (cost > 0 && cost <= v.dexLeft) m.set(k, { kind: 'move', cost });
     }
     return m;
-  }, [game, pending, deploy, selectedUnit, myTurn, curHero, ht, tweak, v.agiLeft, me, units]);
+  }, [game, pending, deploy, selectedUnit, myTurn, curHero, ht, tweak, v.dexLeft, me, units]);
 
   const targetable = useMemo(() => {
     const s = new Set<string>();

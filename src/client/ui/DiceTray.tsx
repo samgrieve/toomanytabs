@@ -47,7 +47,7 @@ export function DiceTray() {
         <Icon name="dice" size={15} /> Dice tray
         {curHero && ht && (
           <span className="count">
-            <Kw k="agility">Agility</Kw> {v.agiLeft}
+            <Kw k="dexterity">Dexterity</Kw> {v.dexLeft}
           </span>
         )}
       </div>
@@ -93,7 +93,7 @@ function HeroDice({ h }: { h: HeroUnit }) {
                     const sel = ht.selected.some((x) => sameDie(x, ref));
                     const die = refDie(h, ref);
                     const preview: Face = ref.kind === 'atk' ? { kind: 'atk', value: 1 } : ref.kind === 'def' ? { kind: 'def', value: 1 } : (die.faces.find((f) => f.kind === 'skill') ?? die.faces[0]);
-                    const disabled = !mine || (!sel && v.agiLeft <= 0);
+                    const disabled = !mine || (!sel && v.dexLeft <= 0);
                     return (
                       <Tip key={JSON.stringify(ref)} content={<><b>{refLabel(h, ref)} die</b>{die.faces.map((f) => faceText(f)).join(' · ')}</>}>
                         <motion.button
@@ -116,7 +116,7 @@ function HeroDice({ h }: { h: HeroUnit }) {
         </div>
         <div className="tray-foot">
           <span className="muted">
-            {ht.selected.length} picked · each die costs 1 <Kw k="agility">Agility</Kw>
+            {ht.selected.length} picked · each die costs 1 <Kw k="dexterity">Dexterity</Kw>
           </span>
           {mine && (
             <button className="btn primary" disabled={!ht.selected.length} onClick={() => act({ type: 'roll', unitId: h.id })}>

@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react';
 const P: Record<string, string> = {
   atk: 'M5 19l4-4M7 21l-4-4M14.5 3.5L20.5 3.5L20.5 9.5L10 20L4 14Z',
   def: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z',
-  agi: 'M13 3L6 13h5l-1 8 8-11h-5z',
+  dex: 'M13 3L6 13h5l-1 8 8-11h-5z',
   hp: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
   heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
   snag: 'M8 4c-2 0-3 1.5-3 3s1 3 3 3h7a3 3 0 0 1 0 6h-3M12 13l-3 3 3 3M17 4v4',

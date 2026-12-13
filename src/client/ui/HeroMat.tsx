@@ -6,8 +6,8 @@ import { Icon } from './icons';
 import { Kw, Tip } from './Tip';
 import { useView } from './view';
 
-const STAT_LABEL = { hp: 'Health', agi: 'Agility', atk: 'Attack', def: 'Defense' } as const;
-const STAT_KW = { hp: 'health', agi: 'agility', atk: 'attack', def: 'defense' } as const;
+const STAT_LABEL = { hp: 'Health', dex: 'Dexterity', atk: 'Attack', def: 'Defense' } as const;
+const STAT_KW = { hp: 'health', dex: 'dexterity', atk: 'attack', def: 'defense' } as const;
 
 export function HeroMat() {
   const v = useView();
@@ -57,6 +57,12 @@ export function HeroMat() {
               <Icon name={h.form} size={13} /> <Kw k={h.form} />
             </span>
             <span className="sep">·</span>
+            <Tip content={<><b>Initiative die</b>Rolled for turn order at the start of each battle.<br />Co-op complexity {d.complexity.coop}/4 · solo complexity {d.complexity.solo}/4</>}>
+              <span>
+                Initiative <span className="mono">{d.initiative.join(' ')}</span>
+              </span>
+            </Tip>
+            <span className="sep">·</span>
             {owner ? (
               <span>
                 <span className="dot" style={{ background: owner.color }} /> {owner.name}
@@ -83,14 +89,14 @@ export function HeroMat() {
       <div className="mat-body">
         <div className="mat-left">
           <div className="stats">
-            {(['hp', 'agi', 'atk', 'def'] as const).map((k) => {
-              const start = d.stats[k].start;
+            {(['hp', 'dex', 'atk', 'def'] as const).map((k) => {
+              const start = d.stats[k];
               const trained = h.trained[k];
               const val = stat(h, k);
               let big: string = String(val);
               let sub = trained ? `${start} + ${trained} trained` : `base ${start}`;
               if (k === 'hp') big = `${h.hp}/${maxHp(h)}`;
-              if (k === 'agi' && isTurn && ht) sub = `${v.agiLeft} left this turn`;
+              if (k === 'dex' && isTurn && ht) sub = `${v.dexLeft} left this turn`;
               if (k === 'def') sub = `${defDiceAvailable(h)} rollable now`;
               return (
                 <div key={k} className={`stat stat-${k}`}>
