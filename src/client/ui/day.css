@@ -1,0 +1,267 @@
+/* ================= Day cycle: encounter cards, loot, camp ================= */
+.enc-card {
+  background: linear-gradient(180deg, rgba(239, 230, 210, 0.06), rgba(239, 230, 210, 0.02));
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+.enc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--copper-2);
+}
+.enc-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  color: var(--ink);
+  flex: 1;
+}
+.enc-story {
+  margin: 8px 0 12px;
+  color: var(--ink-2);
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.enc-choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  counter-reset: choice;
+}
+.enc-choice {
+  counter-increment: choice;
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-2);
+  padding: 10px 12px 10px 40px;
+  transition: opacity 0.2s, border-color 0.2s;
+}
+.enc-choice::before {
+  content: counter(choice);
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 600 11px var(--font-mono);
+  background: var(--bg-3);
+  color: var(--copper-2);
+}
+.enc-choice.chosen {
+  border-color: var(--amber);
+  box-shadow: 0 0 0 1px var(--amber) inset;
+}
+.enc-choice.dim {
+  opacity: 0.5;
+}
+.enc-choice-text {
+  font-weight: 600;
+}
+.enc-choice-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.enc-choice-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.enc-reward {
+  color: var(--amber);
+}
+.enc-setup {
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-style: italic;
+}
+.enc-vote {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+.avatar.small {
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
+}
+.enc-day {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line-2);
+  font-size: 13px;
+  color: var(--amber);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.loot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+  margin: 6px 0;
+}
+.loot-card {
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--bg-2);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.loot-card.rare {
+  border-color: var(--violet);
+}
+.loot-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--copper-2);
+}
+.loot-card.rare .loot-card-head {
+  color: var(--violet);
+}
+.loot-card-head b {
+  color: var(--ink);
+  flex: 1;
+}
+.loot-card-text {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.loot-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.loot-slot.full {
+  border-style: solid;
+  border-color: var(--copper);
+  color: var(--ink);
+  text-transform: none;
+  letter-spacing: 0;
+  position: relative;
+  padding: 0 16px 0 6px;
+  overflow: hidden;
+}
+.loot-slot.full.rare {
+  border-color: var(--violet);
+}
+.loot-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.loot-x {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: 0;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 2px;
+  display: grid;
+}
+.loot-x:hover {
+  color: var(--foe-2);
+}
+.training-chip {
+  align-self: center;
+  white-space: nowrap;
+  color: var(--amber);
+}
+
+.day-panel {
+  width: 100%;
+  max-width: 760px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.day-section {
+  padding: 12px 14px;
+}
+.day-note {
+  margin: 8px 0;
+}
+.day-chosen,
+.day-rewards {
+  margin: 6px 0;
+  font-size: 14px;
+}
+.day-rewards {
+  color: var(--amber);
+}
+.camp-hero {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.camp-hero.done {
+  opacity: 0.85;
+}
+.camp-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.camp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.camp-hero > p {
+  margin: 8px 0 0;
+}
+.day-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+/* Workshop */
+.ws-kind-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--bg-3);
+  color: var(--copper-2);
+}
+.ws-enc-preview {
+  padding: 10px;
+}
+.enc-edit > * + * {
+  margin-top: 8px;
+}
+.chip .btn.icon {
+  padding: 0 2px;
+  min-height: 0;
+}

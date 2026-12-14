@@ -1,7 +1,7 @@
 /** Workshop helpers: server API, templates, and text for effects. */
-import type { EffectSpec, Face, FoeDef, HeroDef } from '../content/schema';
+import type { EffectSpec, EncounterDef, Face, FoeDef, HeroDef, LootDef } from '../content/schema';
 import type { ContentKind, ContentStatus, Report } from '../content/validate';
-import { HERO_TARGETS, FOE_SKILL_TARGETS, slugify } from '../content/validate';
+import { CONTENT_KINDS, HERO_TARGETS, FOE_SKILL_TARGETS, slugify } from '../content/validate';
 import { HOOKS } from '../content/hooks';
 
 export interface PlayedVersion {
@@ -10,11 +10,24 @@ export interface PlayedVersion {
   games: number;
 }
 
+/** Anything the Workshop edits. */
+export type Def = HeroDef | FoeDef | EncounterDef | LootDef;
+
+/** Display name: encounter cards have a title, everything else a name. */
+export const defName = (d: Def): string => ('title' in d ? d.title : d.name);
+
+export const KIND_NAMES: Record<ContentKind, { one: string; many: string }> = {
+  hero: { one: 'hero', many: 'Heroes' },
+  foe: { one: 'foe', many: 'Foes' },
+  encounter: { one: 'encounter card', many: 'Encounter cards' },
+  loot: { one: 'loot card', many: 'Loot' },
+};
+
 export interface WorkshopItem {
   kind: ContentKind;
   id: string;
   status: ContentStatus;
-  data: HeroDef | FoeDef;
+  data: Def;
   hash: string;
   createdAt: number;
   updatedAt: number;
@@ -29,7 +42,7 @@ export async function fetchItems(): Promise<WorkshopItem[]> {
   return (await r.json()).items;
 }
 
-export async function saveItem(kind: ContentKind, data: HeroDef | FoeDef, by: string, create = false): Promise<WorkshopItem> {
+export async function saveItem(kind: ContentKind, data: Def, by: string, create = false): Promise<WorkshopItem> {
   const r = await fetch(`/api/content/${kind}/${encodeURIComponent(data.id)}`, {
     method: 'PUT',
     headers: { 'content-type': 'application/json' },
@@ -61,7 +74,8 @@ async function artDataUrl(id: string): Promise<string> {
 }
 
 /** Put an exported item's token image on this server, and point the item at it. */
-export async function restoreArt<T extends HeroDef | FoeDef>(data: T, art?: string): Promise<T> {
+export async function restoreArt<T extends Def>(data: T, art?: string): Promise<T> {
+  if (!('emblem' in data)) return data;
   if (!art?.startsWith('data:image/')) return data.art ? { ...data, art: undefined } : data;
   const blob = await (await fetch(art)).blob();
   return { ...data, art: await uploadArt(blob) };
@@ -83,12 +97,15 @@ export interface ContentFile {
   version: 1;
   exportedAt: string;
   /** `art` carries the token image as a data URL, so the file works on any server. */
-  items: { kind: ContentKind; data: HeroDef | FoeDef; art?: string }[];
+  items: { kind: ContentKind; data: Def; art?: string }[];
 }
 
-export async function downloadContent(list: { kind: ContentKind; data: HeroDef | FoeDef }[], name: string) {
+export async function downloadContent(list: { kind: ContentKind; data: Def }[], name: string) {
   const items: ContentFile['items'] = [];
-  for (const it of list) items.push(it.data.art ? { ...it, art: await artDataUrl(it.data.art).catch(() => undefined) } : it);
+  for (const it of list) {
+    const art = 'art' in it.data ? it.data.art : undefined;
+    items.push(art ? { ...it, art: await artDataUrl(art).catch(() => undefined) } : it);
+  }
   const file: ContentFile = { kind: FILE_KIND, version: 1, exportedAt: new Date().toISOString(), items };
   const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -106,8 +123,8 @@ export function parseContentFile(text: string): ContentFile['items'] {
     throw new Error('That file isn’t JSON.');
   }
   const f = body as Partial<ContentFile>;
-  if (f?.kind !== FILE_KIND || !Array.isArray(f.items)) throw new Error('That file isn’t a Too Many Tabs hero or foe export.');
-  return f.items.filter((x) => (x?.kind === 'hero' || x?.kind === 'foe') && x.data && typeof x.data === 'object');
+  if (f?.kind !== FILE_KIND || !Array.isArray(f.items)) throw new Error('That file isn’t a Too Many Tabs Workshop export.');
+  return f.items.filter((x) => CONTENT_KINDS.includes(x?.kind) && x.data && typeof x.data === 'object');
 }
 
 // ---------------------------------------------------------------------------
@@ -153,6 +170,26 @@ export function newFoe(): FoeDef {
   };
 }
 
+export function newEncounter(): EncounterDef {
+  return {
+    id: '',
+    version: 'v1',
+    title: '',
+    deck: 'general',
+    story: '',
+    choices: [{ text: '', battle: true, rewards: {} }],
+    rewards: { progress: 1 },
+  };
+}
+
+export function newLoot(): LootDef {
+  return { id: '', version: 'v1', name: '', rare: false, text: '' };
+}
+
+export function newDef(kind: ContentKind): Def {
+  return { hero: newHero, foe: newFoe, encounter: newEncounter, loot: newLoot }[kind]();
+}
+
 export const SNAG_FACE: Face = { kind: 'snag' };
 export const BLANK_FACE: Face = { kind: 'blank' };
 
@@ -161,12 +198,13 @@ export function effectFace(effect: EffectSpec = { op: 'damage', amount: 1, targe
 }
 
 /** Copy content as a new, editable item with a fresh id. */
-export function duplicate<T extends HeroDef | FoeDef>(d: T, taken: (id: string) => boolean): T {
+export function duplicate<T extends Def>(d: T, taken: (id: string) => boolean): T {
   const copy = structuredClone(d) as T;
   let id = `${d.id}-copy`;
   for (let n = 2; taken(id); n++) id = `${d.id}-copy-${n}`;
   copy.id = id;
-  copy.name = `${d.name} (copy)`;
+  if ('title' in copy) copy.title = `${copy.title} (copy)`;
+  else copy.name = `${copy.name} (copy)`;
   copy.version = 'v1';
   if ('skills' in copy && 'branches' in copy) {
     for (const s of (copy as HeroDef).skills)

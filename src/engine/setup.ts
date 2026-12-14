@@ -1,8 +1,9 @@
-import { HEROES, hero as heroDef, foe as foeDef, foePool, snapshotDefs, withDefs } from '../content';
+import { HEROES, hero as heroDef, foe as foeDef, encounterPool, foePool, lootPool, snapshotDefs, withDefs } from '../content';
 import { contentHash } from './rng';
 import { Rng } from './rng';
 import { deployHeroes, emit, placeFoe, type Ctx } from './rules';
 import { MAX_BOARD_FOES } from './helpers';
+import { DEFAULT_MAX_DAYS, DEFAULT_PROGRESS_GOAL, drawEncounter, newAdventure } from './day';
 import type { ContentStamp, GameEvent, GameState, HeroUnit, PlayerId } from './types';
 
 export interface NewGameOptions {
@@ -10,7 +11,12 @@ export interface NewGameOptions {
   seed: number;
   now: number;
   mode: 'sandbox' | 'adventure';
+  /** Sandbox: the day the single battle is set on. Adventures always start on day 1. */
   day: number;
+  /** Adventure only. */
+  maxDays?: number;
+  /** Adventure only: progress needed to finish the campaign. */
+  progressGoal?: number;
   seats: { heroDefId: string; playerId: PlayerId }[];
   foeStepMs?: number;
 }
@@ -50,6 +56,8 @@ function createInner(o: NewGameOptions, defs: NonNullable<GameState['defs']>): {
       snags: 0,
       innateUp: false,
       statuses: {},
+      loot: [],
+      training: 0,
     };
     units[id] = h;
     party.push(id);
@@ -57,6 +65,11 @@ function createInner(o: NewGameOptions, defs: NonNullable<GameState['defs']>): {
   }
   for (const f of foePool())
     content.push({ kind: 'foe', id: f.id, name: f.name, version: f.version, hash: contentHash(f) });
+  if (o.mode === 'adventure') {
+    for (const e of encounterPool())
+      content.push({ kind: 'encounter', id: e.id, name: e.title, version: e.version, hash: contentHash(e) });
+    for (const l of lootPool()) content.push({ kind: 'loot', id: l.id, name: l.name, version: l.version, hash: contentHash(l) });
+  }
 
   const rng = new Rng(o.seed);
   const stacks: GameState['stacks'] = { '1': [], '5': [], '20': [] };
@@ -77,8 +90,8 @@ function createInner(o: NewGameOptions, defs: NonNullable<GameState['defs']>): {
     rollCounter: 0,
     eventSeq: 0,
     turnNo: 0,
-    day: o.day,
-    maxDays: 10,
+    day: o.mode === 'adventure' ? 1 : o.day,
+    maxDays: o.mode === 'adventure' ? (o.maxDays ?? DEFAULT_MAX_DAYS) : 10,
     seats: o.seats.map((x) => ({ heroId: `hero-${x.heroDefId}`, playerId: x.playerId })),
     party,
     units,
@@ -94,22 +107,29 @@ function createInner(o: NewGameOptions, defs: NonNullable<GameState['defs']>): {
   const ctx: Ctx = { s, rng, events: [], now: o.now, actorPlayerId: null, revealed: null };
   emit(ctx, 'game_started', {
     mode: o.mode,
-    day: o.day,
+    day: s.day,
     seed: o.seed,
     seats: s.seats,
     heroes: o.seats.map((x) => x.heroDefId),
     partySize: party.length,
+    ...(o.mode === 'adventure' ? { maxDays: s.maxDays, progressGoal: o.progressGoal ?? DEFAULT_PROGRESS_GOAL } : {}),
   });
-  startBattle(ctx, o.day * party.length);
+  if (o.mode === 'adventure') {
+    s.adventure = newAdventure(ctx, { progressGoal: o.progressGoal ?? DEFAULT_PROGRESS_GOAL });
+    drawEncounter(ctx);
+  } else startBattle(ctx, o.day * party.length);
   s.rng = rng.state;
   s.log.push(...ctx.events);
   return { state: s, events: ctx.events };
 }
 
-/** Build a battle queue worth `threat` points (biggest foes first) and put the first foes on the board. */
-export function startBattle(ctx: Ctx, threat: number) {
+/**
+ * Build a battle queue worth `threat` points (biggest foes first) and put the first foes on the board.
+ * `extra` foes (by id) go at the front of the queue on top of the budget.
+ */
+export function startBattle(ctx: Ctx, threat: number, extra: string[] = []) {
   const s = ctx.s;
-  const queue: string[] = [];
+  const queue: string[] = [...extra];
   let left = threat;
   for (const pts of [20, 5, 1] as const) {
     const stack = s.stacks[String(pts) as '1' | '5' | '20'];
@@ -119,6 +139,7 @@ export function startBattle(ctx: Ctx, threat: number) {
     }
   }
   if (!queue.length && s.stacks['1'].length) queue.push(s.stacks['1'].shift()!);
+  for (const id of s.party) s.units[id].pos = null;
   s.battle = {
     no: (s.battle?.no ?? 0) + 1,
     phase: 'deploy',

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { FoeDef, HeroDef } from '../../../content/schema';
-import { BUILTIN_FOES, BUILTIN_HEROES, BUILTIN_IDS } from '../../../content';
+import type { EncounterDef, FoeDef, HeroDef, LootDef } from '../../../content/schema';
+import { BUILTIN_ENCOUNTERS, BUILTIN_FOES, BUILTIN_HEROES, BUILTIN_IDS, BUILTIN_LOOT } from '../../../content';
 import { normalizeHero, validate, type ContentKind } from '../../../content/validate';
 import { contentHash } from '../../../engine/rng';
 import { useStore } from '../../store';
@@ -13,21 +13,34 @@ import {
   downloadContent,
   duplicate,
   fetchItems,
-  newFoe,
-  newHero,
+  defName,
+  newDef,
+  KIND_NAMES,
   parseContentFile,
   restoreArt,
   saveItem,
   uniqueId,
+  type Def,
   type WorkshopItem,
 } from '../../workshop';
 import { HeroForm, HeroPreview } from './HeroForm';
 import { parseTemplate } from '../../templateParse';
 import { ICON_NAMES, LUCIDE_NAMES } from '../icons';
 import { FoeForm, FoePreview } from './FoeForm';
+import { EncounterForm, EncounterPreview, LootForm, LootPreview } from './EncounterForm';
 import { Problems } from './fields';
 
-type Def = HeroDef | FoeDef;
+const BUILTINS: Record<ContentKind, readonly Def[]> = { hero: BUILTIN_HEROES, foe: BUILTIN_FOES, encounter: BUILTIN_ENCOUNTERS, loot: BUILTIN_LOOT };
+
+function ItemIcon({ kind, data }: { kind: ContentKind; data: Def }) {
+  if (kind === 'hero') return <Emblem hero={data as HeroDef} size={26} />;
+  if (kind === 'foe') return <Emblem foe={data as FoeDef} size={26} />;
+  return (
+    <span className="ws-kind-icon">
+      <Icon name={kind === 'encounter' ? 'flag' : (data as LootDef).rare ? 'crown' : 'lantern'} size={16} />
+    </span>
+  );
+}
 
 /** A copy waiting to be opened in the editor as a new item (set by "Duplicate"). */
 let pendingTemplate: { kind: ContentKind; data: Def } | null = null;
@@ -59,7 +72,7 @@ export function Workshop() {
   const onImportFile = async (f: File) => {
     try {
       const rows = parseContentFile(await f.text());
-      if (!rows.length) throw new Error('That file has no heroes or foes in it.');
+      if (!rows.length) throw new Error('That file has nothing to import.');
       setImporting(
         rows.map((r) => {
           const builtin = BUILTIN_IDS.has(r.data.id);
@@ -80,7 +93,7 @@ export function Workshop() {
         </button>
         <div className="ledger-title">
           <h1>Workshop</h1>
-          <span className="muted">Make and edit your own heroes and foes. Saved on the table server, so everyone who plays here can use them.</span>
+          <span className="muted">Make and edit your own heroes, foes, encounter cards and loot. Saved on the table server, so everyone who plays here can use them.</span>
         </div>
         <button className="btn ghost small" onClick={() => setPasting(true)}>
           <Icon name="log" size={15} /> Paste from template
@@ -157,12 +170,12 @@ function StatusChip({ status }: { status: 'ready' | 'draft' | 'builtin' }) {
 
 function Sidebar({ items, kind, id }: { items: WorkshopItem[] | null; kind?: ContentKind; id?: string }) {
   const list = (k: ContentKind) => {
-    const builtins: Def[] = k === 'hero' ? [...BUILTIN_HEROES] : [...BUILTIN_FOES];
-    const custom = (items ?? []).filter((i) => i.kind === k).sort((a, b) => a.data.name.localeCompare(b.data.name));
+    const builtins = BUILTINS[k];
+    const custom = (items ?? []).filter((i) => i.kind === k).sort((a, b) => defName(a.data).localeCompare(defName(b.data)));
     return (
       <div className="ws-list">
         <div className="ws-list-head">
-          <b>{k === 'hero' ? 'Heroes' : 'Foes'}</b>
+          <b>{KIND_NAMES[k].many}</b>
           <button
             className="btn small"
             onClick={() => {
@@ -170,21 +183,21 @@ function Sidebar({ items, kind, id }: { items: WorkshopItem[] | null; kind?: Con
               go(`#/workshop/${k}/new`);
             }}
           >
-            <Icon name="plus" size={14} /> New {k}
+            <Icon name="plus" size={14} /> New
           </button>
         </div>
         {custom.map((i) => (
           <a key={i.id} href={`#/workshop/${k}/${i.id}`} className={`ws-item ${kind === k && id === i.id ? 'on' : ''}`}>
-            {k === 'hero' ? <Emblem hero={i.data as HeroDef} size={26} /> : <Emblem foe={i.data as FoeDef} size={26} />}
-            <span className="name">{i.data.name}</span>
+            <ItemIcon kind={k} data={i.data} />
+            <span className="name">{defName(i.data)}</span>
             <StatusChip status={i.status} />
           </a>
         ))}
         {!custom.length && <p className="muted small" style={{ margin: '4px 8px' }}>None yet.</p>}
         {builtins.map((d) => (
           <a key={d.id} href={`#/workshop/${k}/${d.id}`} className={`ws-item builtin ${kind === k && id === d.id ? 'on' : ''}`}>
-            {k === 'hero' ? <Emblem hero={d as HeroDef} size={26} /> : <Emblem foe={d as FoeDef} size={26} />}
-            <span className="name">{d.name}</span>
+            <ItemIcon kind={k} data={d} />
+            <span className="name">{defName(d)}</span>
             <StatusChip status="builtin" />
           </a>
         ))}
@@ -199,6 +212,8 @@ function Sidebar({ items, kind, id }: { items: WorkshopItem[] | null; kind?: Con
       </a>
       {list('hero')}
       {list('foe')}
+      {list('encounter')}
+      {list('loot')}
     </aside>
   );
 }
@@ -211,7 +226,7 @@ function Overview({ items }: { items: WorkshopItem[] }) {
         <h2>How it works</h2>
         <ul className="ws-how">
           <li>
-            <b>Ready</b> heroes and foes join hero pick and the foe stacks as soon as you save them. Games already running keep the version they started with.
+            <b>Ready</b> heroes and foes join hero pick and the foe stacks as soon as you save them, and Ready encounter cards and loot join the decks of new adventures. Games already running keep the version they started with.
           </li>
           <li>
             <b>Drafts</b> use something the engine can’t run yet: an effect described in words, or a placement other than I (or A for wards). They save normally but stay out of games until the
@@ -226,14 +241,14 @@ function Overview({ items }: { items: WorkshopItem[] }) {
       <section className="panel ws-card">
         <h2>Needs coding</h2>
         {!todo.length ? (
-          <p className="muted">Nothing. Every saved hero and foe can be played.</p>
+          <p className="muted">Nothing. Everything saved can be played.</p>
         ) : (
           <>
             <p className="muted small">Abilities the engine can’t run yet. Send these over and they’ll be coded with a test.</p>
             {todo.map((i) => (
               <div key={`${i.kind}/${i.id}`} className="ws-todo">
                 <a href={`#/workshop/${i.kind}/${i.id}`}>
-                  <b>{i.data.name}</b> <span className="muted">({i.kind})</span>
+                  <b>{defName(i.data)}</b> <span className="muted">({KIND_NAMES[i.kind].one})</span>
                 </a>
                 <Problems issues={i.report.needsCode} kind="code" />
               </div>
@@ -266,13 +281,13 @@ function Editor({
   const toast = useStore((s) => s.toast);
   const isNew = id === 'new';
   const item = items.find((i) => i.kind === kind && i.id === id);
-  const builtin: Def | undefined = !isNew && id ? (kind === 'hero' ? BUILTIN_HEROES.find((h) => h.id === id) : BUILTIN_FOES.find((f) => f.id === id)) : undefined;
+  const builtin: Def | undefined = !isNew && id ? BUILTINS[kind].find((d) => d.id === id) : undefined;
 
   const initial = useMemo<Def | null>(() => {
     if (isNew) {
       const t = pendingTemplate?.kind === kind ? pendingTemplate.data : null;
       pendingTemplate = null;
-      return t ?? (kind === 'hero' ? newHero() : newFoe());
+      return t ?? newDef(kind);
     }
     return item ? structuredClone(item.data) : builtin ? structuredClone(builtin) : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -283,7 +298,8 @@ function Editor({
   const [modal, setModal] = useState<ReactNode>(null);
 
   const report = useMemo(() => (draft ? validate(kind, draft) : null), [kind, draft]);
-  if (!draft || !report) return <p className="muted">There’s no {kind} called “{id}”.</p>;
+  if (!draft || !report) return <p className="muted">There’s no {KIND_NAMES[kind].one} called “{id}”.</p>;
+  const name = defName(draft);
 
   const readOnly = !!builtin;
   const dirty = !readOnly && JSON.stringify(draft) !== JSON.stringify(saved);
@@ -297,7 +313,7 @@ function Editor({
       onSaved(it);
       setSaved(structuredClone(it.data));
       setDraft(structuredClone(it.data));
-      toast(it.status === 'ready' ? `${it.data.name} saved. Ready to play.` : `${it.data.name} saved as a Draft.`);
+      toast(it.status === 'ready' ? `${defName(it.data)} saved. Ready to play.` : `${defName(it.data)} saved as a Draft.`);
       if (isNew) go(`#/workshop/${kind}/${it.id}`);
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -314,7 +330,7 @@ function Editor({
     setModal(
       <Modal title="Bump the version?" onClose={() => setModal(null)}>
         <p>
-          {draft.name} {draft.version} already has {clash.games} game{clash.games === 1 ? '' : 's'} in the Ledger. Saving changes under the same version would mix old and new results in its stats.
+          {name} {draft.version} already has {clash.games} game{clash.games === 1 ? '' : 's'} in the Ledger. Saving changes under the same version would mix old and new results in its stats.
         </p>
         <div className="ws-modal-actions">
           <button
@@ -347,9 +363,9 @@ function Editor({
 
   const remove = () =>
     setModal(
-      <Modal title={`Delete ${draft.name}?`} onClose={() => setModal(null)}>
+      <Modal title={`Delete ${name}?`} onClose={() => setModal(null)}>
         <p>
-          It disappears from the Workshop and from hero pick. Games already played keep their record in the Ledger, under its name. Export it first if you might want it back.
+          It disappears from the Workshop and from new games. Games already played keep their record in the Ledger, under its name. Export it first if you might want it back.
         </p>
         <div className="ws-modal-actions">
           <button
@@ -358,7 +374,7 @@ function Editor({
               setModal(null);
               try {
                 await deleteItem(kind, draft.id);
-                toast(`${draft.name} deleted.`);
+                toast(`${name} deleted.`);
                 onDeleted();
               } catch (e) {
                 toast((e as Error).message, 'error');
@@ -379,7 +395,7 @@ function Editor({
   return (
     <div className="ws-editor">
       <div className="ws-editor-head">
-        <h2>{draft.name || (isNew ? `New ${kind}` : 'Unnamed')}</h2>
+        <h2>{name || (isNew ? `New ${KIND_NAMES[kind].one}` : 'Unnamed')}</h2>
         {(readOnly || !report.errors.length) && <StatusChip status={status} />}
         {dirty && <span className="chip tiny">Unsaved changes</span>}
         <span style={{ flex: 1 }} />
@@ -421,14 +437,26 @@ function Editor({
         <div className="ws-editor-form">
           {kind === 'hero' ? (
             <HeroForm hero={draft as HeroDef} onChange={setDraft} report={report} readOnly={readOnly} isNew={isNew} />
-          ) : (
+          ) : kind === 'foe' ? (
             <FoeForm foe={draft as FoeDef} onChange={setDraft} report={report} readOnly={readOnly} isNew={isNew} />
+          ) : kind === 'encounter' ? (
+            <EncounterForm card={draft as EncounterDef} onChange={setDraft} report={report} readOnly={readOnly} isNew={isNew} />
+          ) : (
+            <LootForm loot={draft as LootDef} onChange={setDraft} report={report} readOnly={readOnly} isNew={isNew} />
           )}
         </div>
         <aside className="ws-editor-side">
           <div className="ws-sticky">
             <div className="ws-label">Preview</div>
-            {kind === 'hero' ? <HeroPreview hero={draft as HeroDef} /> : <FoePreview foe={draft as FoeDef} />}
+            {kind === 'hero' ? (
+              <HeroPreview hero={draft as HeroDef} />
+            ) : kind === 'foe' ? (
+              <FoePreview foe={draft as FoeDef} />
+            ) : kind === 'encounter' ? (
+              <EncounterPreview card={draft as EncounterDef} />
+            ) : (
+              <LootPreview loot={draft as LootDef} />
+            )}
             {!readOnly && (
               <div className="panel ws-check-panel">
                 {idClash && <Problems issues={[{ path: 'id', message: `The id “${draft.id}” is already used. Change the name or id.` }]} />}
@@ -488,7 +516,7 @@ function PasteDialog({ taken, onClose }: { taken: (k: ContentKind, id: string) =
   const parsed = useMemo(() => (text.trim() ? parseTemplate(text) : null), [text]);
   const open = () => {
     if (!parsed) return;
-    const data = structuredClone(parsed.data) as Def;
+    const data = structuredClone(parsed.data) as HeroDef | FoeDef;
     const notes = [...parsed.notes];
     const word = data.emblem;
     data.emblem = ICON_NAMES.includes(word) ? word : LUCIDE_NAMES.includes(`lucide:${word}`) ? `lucide:${word}` : 'star';
@@ -578,7 +606,7 @@ function ImportDialog({ rows: initial, taken, onClose }: { rows: ImportRow[]; ta
       usedNow.add(`${r.kind}:${data.id}`);
       try {
         const it = await saveItem(r.kind, data, profile.name || 'someone', r.action !== 'overwrite');
-        out.push({ ...r, ok: true, result: `Saved as ${it.data.name} (${it.status === 'ready' ? 'Ready' : 'Draft'}).` });
+        out.push({ ...r, ok: true, result: `Saved as ${defName(it.data)} (${it.status === 'ready' ? 'Ready' : 'Draft'}).` });
       } catch (e) {
         out.push({ ...r, ok: false, result: (e as Error).message });
       }
@@ -589,13 +617,13 @@ function ImportDialog({ rows: initial, taken, onClose }: { rows: ImportRow[]; ta
   };
 
   return (
-    <Modal title="Import heroes and foes" onClose={() => !busy && onClose(done)}>
+    <Modal title="Import Workshop content" onClose={() => !busy && onClose(done)}>
       <table className="ws-import">
         <tbody>
           {rows.map((r, i) => (
             <tr key={i}>
               <td>
-                <b>{r.data.name || r.data.id}</b> <span className="muted">({r.kind})</span>
+                <b>{defName(r.data) || r.data.id}</b> <span className="muted">({KIND_NAMES[r.kind].one})</span>
               </td>
               <td>
                 {done ? (

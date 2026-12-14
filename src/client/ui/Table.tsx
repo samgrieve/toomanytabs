@@ -13,9 +13,11 @@ import { Emblem } from './bits';
 import { Icon } from './icons';
 import { Kw, Tip } from './Tip';
 import { useView } from './view';
+import { DayPanel, campDone, dayPrompt } from './DayPanel';
 
 export function Table() {
   useShortcuts();
+  const between = useStore((s) => !!s.game?.adventure && s.game.adventure.step !== 'battle');
   return (
     <div className="table">
       <TopBar />
@@ -25,8 +27,14 @@ export function Table() {
           <AdventurePanel />
         </aside>
         <section className="col-center">
-          <FoeStrip />
-          <Board />
+          {between ? (
+            <DayPanel />
+          ) : (
+            <>
+              <FoeStrip />
+              <Board />
+            </>
+          )}
           <ActionBar />
         </section>
         <aside className="col-right">
@@ -53,7 +61,9 @@ function TopBar() {
   const send = useStore((s) => s.send);
   const isHost = room.hostId === v.me;
   let banner: React.ReactNode = null;
-  if (v.b?.phase === 'deploy') banner = <>Deploy your heroes</>;
+  const day = dayPrompt(v.game);
+  if (day) banner = <>{day.main}</>;
+  else if (v.b?.phase === 'deploy') banner = <>Deploy your heroes</>;
   else if (v.curHero) {
     const p = v.playerOf(v.curHero.id);
     banner = (
@@ -96,7 +106,7 @@ function TopBar() {
         {conn !== 'online' && <span className="chip warn">Reconnecting…</span>}
       </div>
       <div className={`tb-banner ${v.myTurn ? 'mine' : ''}`}>
-        <span className="round mono">R{v.b?.round || 0}</span>
+        <span className="round mono">{v.game.adventure ? `D${v.game.day}` : ''}{v.game.adventure && v.game.adventure.step !== 'battle' ? '' : `R${v.b?.round || 0}`}</span>
         {banner}
       </div>
       <div className="tb-right">
@@ -115,6 +125,15 @@ function TopBar() {
         ) : (
           <button className="btn small icon" title="Download this offline game, to add it to the Ledger later (Home → Load a save)" onClick={downloadLocalGame}>
             <Icon name="download" size={15} />
+          </button>
+        )}
+        {v.game.adventure && v.myHeroes.length > 0 && (
+          <button
+            className="btn small"
+            title="Give up the adventure. It ends as a loss and is recorded in the Ledger."
+            onClick={() => confirm('Concede the adventure? It ends as a loss for the whole party.') && useStore.getState().act({ type: 'concede' })}
+          >
+            <Icon name="skull" size={15} /> Concede
           </button>
         )}
         <button
@@ -159,7 +178,17 @@ function ActionBar() {
   let primary: React.ReactNode = null;
 
   const iCanDeploy = v.myHeroes.length > 0;
-  if (pending?.kind === 'face' || pending?.kind === 'fallback') {
+  const day = dayPrompt(v.game);
+  if (day) {
+    prompt = day.main;
+    sub = day.sub;
+    if (campDone(v.game))
+      primary = (
+        <button className="btn primary" onClick={() => act({ type: 'next-day' })}>
+          <Icon name="flag" /> {v.game.day >= v.game.maxDays ? 'End the adventure' : `Start day ${v.game.day + 1}`}
+        </button>
+      );
+  } else if (pending?.kind === 'face' || pending?.kind === 'fallback') {
     prompt = `Choose ${pending.target === 'any-hero' ? 'a hero' : 'a foe'}`;
     sub = 'Click a highlighted token. Esc to cancel.';
     primary = (
@@ -297,15 +326,22 @@ function GameOver() {
     if (e.type === 'healed' && e.actorUnitId) healed[e.actorUnitId] = (healed[e.actorUnitId] ?? 0) + Number(e.data.effective);
   }
   const ended = v.game.log.find((e) => e.type === 'battle_ended');
+  const outOfDays = v.game.log.some((e) => e.type === 'game_ended' && e.data.reason === 'out of days');
+  const conceded = v.game.log.some((e) => e.type === 'game_ended' && e.data.reason === 'conceded');
   return (
     <AnimatePresence>
       {result && (
         <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <motion.div className={`gameover panel ${result}`} initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', stiffness: 200, damping: 20, delay: 0.4 }}>
             <Icon name={result === 'win' ? 'crown' : 'skull'} size={40} />
-            <h1>{result === 'win' ? 'Victory' : 'The party falls'}</h1>
+            <h1>{result === 'win' ? 'Victory' : outOfDays ? 'Out of days' : conceded ? 'The party concedes' : 'The party falls'}</h1>
             <p className="muted">
-              {ended ? `${ended.data.rounds} rounds · ${duration(Number(ended.data.durationMs))}` : ''} · recorded in the Ledger
+              {v.game.adventure
+                ? `Day ${v.game.day} of ${v.game.maxDays} · progress ${v.game.adventure.progress} of ${v.game.adventure.progressGoal}${result === 'win' ? ' · the villain awaits (the Tyrant fight comes later)' : ''}`
+                : ended
+                  ? `${ended.data.rounds} rounds · ${duration(Number(ended.data.durationMs))}`
+                  : ''}{' '}
+              · recorded in the Ledger
             </p>
             <div className="go-heroes">
               {v.game.party.map((id) => {

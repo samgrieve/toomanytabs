@@ -8,3 +8,4 @@ export type { SessionData, UndoMeta, SessionListener, DispatchResult } from './s
 export { describeAction } from './describe';
 export { contentHash, seedFrom, Rng } from './rng';
 export { ATTACK_DIE, DEFENSE_DIE, INITIATIVE_DIE, dieExpectation, faceValue } from './dice';
+export { MAX_LOOT, SEARCH_DICE, DEFAULT_MAX_DAYS, DEFAULT_PROGRESS_GOAL, scoutStacks, voters, battleThreat, sumRewards } from './day';

@@ -135,19 +135,26 @@ export class LocalHost implements Transport {
           .map((heroDefId) => ({ heroDefId, playerId: me }));
         if (!seats.length) return err('Pick at least one hero.');
         const seed = Math.floor(Math.random() * 2 ** 31);
-        const { state } = createGame({
-          gameId: crypto.randomUUID(),
-          seed,
-          now: Date.now(),
-          mode: 'sandbox',
-          day: this.data.options.day,
-          seats,
-          foeStepMs: this.data.options.foeStepMs,
-        });
+        let state;
+        try {
+          ({ state } = createGame({
+            gameId: crypto.randomUUID(),
+            seed,
+            now: Date.now(),
+            mode: this.data.options.mode ?? 'sandbox',
+            day: this.data.options.day,
+            maxDays: this.data.options.maxDays,
+            progressGoal: this.data.options.progressGoal,
+            seats,
+            foeStepMs: this.data.options.foeStepMs,
+          }));
+        } catch (e) {
+          return err((e as Error).message);
+        }
         this.data.seed = seed;
         this.data.initial = state;
         this.data.events = [];
-        this.attach(GameSession.start(state));
+        this.attach(GameSession.start(state, state.adventure ? 'the first encounter card was drawn' : undefined));
         this.emitRoom();
         return this.emitGame(state.log);
       }

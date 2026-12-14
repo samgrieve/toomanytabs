@@ -7,11 +7,12 @@
  *   saves as a Draft and stays out of rooms until the hook is coded.
  * - `notes` are reminders that don't affect play-readiness.
  */
-import type { EffectSpec, EffectTarget, Face, FoeDef, HeroDef, PlacementCode, SkillNodeDef, Trigger, TriggeredAbility } from './schema';
+import type { EffectSpec, EffectTarget, EncounterDef, Face, FoeDef, HeroDef, LootDef, PlacementCode, RewardDef, SkillNodeDef, Trigger, TriggeredAbility } from './schema';
 import { BUILTIN_IDS } from './index';
 import { HOOKS } from './hooks';
 
-export type ContentKind = 'hero' | 'foe';
+export type ContentKind = 'hero' | 'foe' | 'encounter' | 'loot';
+export const CONTENT_KINDS: ContentKind[] = ['hero', 'foe', 'encounter', 'loot'];
 export type ContentStatus = 'ready' | 'draft';
 
 export interface Issue {
@@ -336,8 +337,77 @@ export function validateFoe(f: FoeDef): Report {
   return c.report();
 }
 
+function checkRewards(c: Collector, path: string, r: RewardDef | undefined, where: string) {
+  if (r === undefined) return;
+  if (!r || typeof r !== 'object') return c.err(path, `${where}: rewards are malformed.`);
+  for (const k of ['progress', 'training', 'loot', 'rareLoot'] as const)
+    if (r[k] !== undefined && !isInt(r[k], 0, 20)) c.err(path, `${where}: ${k} must be a whole number from 0 to 20.`);
+}
+
+export const ENCOUNTER_DECKS: { id: EncounterDef['deck']; name: string; text: string }[] = [
+  { id: 'general', name: 'General', text: 'Shuffled into every adventure.' },
+  { id: 'solo', name: 'Solo', text: 'Also shuffled in when one hero plays alone.' },
+  { id: 'special', name: 'Special', text: 'Not drawn yet.' },
+  { id: 'boss', name: 'Boss', text: 'Not drawn yet (for the Tyrant fight).' },
+];
+
+export function validateEncounter(e: EncounterDef): Report {
+  const c = new Collector();
+  if (!e || typeof e !== 'object') {
+    c.err('', 'Not an encounter card.');
+    return c.report();
+  }
+  if (blank(e.id) || !SLUG.test(e.id)) c.err('id', 'The id must be lowercase letters, numbers and dashes.');
+  else if (BUILTIN_IDS.has(e.id)) c.err('id', `"${e.id}" is a built-in id. Pick another.`);
+  if (blank(e.title)) c.err('title', 'Give the card a title.');
+  if (blank(e.version)) c.err('version', 'Give it a version label, such as v1.');
+  if (!ENCOUNTER_DECKS.some((d) => d.id === e.deck)) c.err('deck', 'Pick a deck.');
+  if (blank(e.story)) c.err('story', 'Write the card’s text.');
+  const choices = Array.isArray(e.choices) ? e.choices : [];
+  if (choices.length < 1 || choices.length > 3) c.err('choices', 'A card has one to three choices.');
+  choices.forEach((ch, i) => {
+    const p = `choices.${i}`;
+    const nm = `Choice ${i + 1}`;
+    if (blank(ch.text)) c.err(p, `${nm}: write what the group chooses.`);
+    if (typeof ch.battle !== 'boolean') c.err(p, `${nm}: battle or not?`);
+    if (ch.threat !== undefined && (typeof ch.threat !== 'number' || !(ch.threat >= 0) || ch.threat > 10))
+      c.err(p, `${nm}: the threat multiplier is a number from 0 to 10.`);
+    if (ch.foes !== undefined && (!Array.isArray(ch.foes) || ch.foes.some((f) => blank(f)))) c.err(p, `${nm}: extra foes are malformed.`);
+    if (!ch.battle && (ch.foes?.length || ch.threat !== undefined)) c.note(p, `${nm}: has no battle, so its threat and foes are ignored.`);
+    if (!ch.battle) c.note(p, `${nm}: events aren’t built yet, so this choice just skips the battle.`);
+    checkRewards(c, p, ch.rewards, nm);
+  });
+  checkRewards(c, 'rewards', e.rewards, 'Day rewards');
+  if (e.deck === 'special' || e.deck === 'boss') c.note('deck', 'Cards in this deck aren’t drawn yet.');
+  return c.report();
+}
+
+export function validateLoot(l: LootDef): Report {
+  const c = new Collector();
+  if (!l || typeof l !== 'object') {
+    c.err('', 'Not a loot card.');
+    return c.report();
+  }
+  if (blank(l.id) || !SLUG.test(l.id)) c.err('id', 'The id must be lowercase letters, numbers and dashes.');
+  else if (BUILTIN_IDS.has(l.id)) c.err('id', `"${l.id}" is a built-in id. Pick another.`);
+  if (blank(l.name)) c.err('name', 'Give the loot a name.');
+  if (blank(l.version)) c.err('version', 'Give it a version label, such as v1.');
+  if (typeof l.rare !== 'boolean') c.err('rare', 'Rare or not?');
+  if (blank(l.text)) c.err('text', 'Write what it does.');
+  return c.report();
+}
+
 export function validate(kind: ContentKind, data: unknown): Report {
-  return kind === 'hero' ? validateHero(data as HeroDef) : validateFoe(data as FoeDef);
+  switch (kind) {
+    case 'hero':
+      return validateHero(data as HeroDef);
+    case 'foe':
+      return validateFoe(data as FoeDef);
+    case 'encounter':
+      return validateEncounter(data as EncounterDef);
+    case 'loot':
+      return validateLoot(data as LootDef);
+  }
 }
 
 /**

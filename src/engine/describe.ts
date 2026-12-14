@@ -1,4 +1,4 @@
-import { hero as heroDef, withDefs } from '../content';
+import { encounter as encounterDef, hero as heroDef, loot as lootDef, withDefs } from '../content';
 import { laneName } from './grid';
 import type { Action, DieRef, GameState, Pos } from './types';
 
@@ -72,6 +72,39 @@ function describeInner(s: GameState, a: Action): string {
       return `Tweak: clear ${n(s, a.unitId)}'s Defense dice`;
     case 'tweak-buff':
       return `Tweak: ${n(s, a.unitId)} ${a.delta > 0 ? '+' : ''}${a.delta} Buff HP`;
+    case 'vote': {
+      const c = s.adventure ? encounterDef(s.adventure.card).choices[a.choice] : undefined;
+      return `Vote: ${c?.text ?? `choice ${a.choice + 1}`}`;
+    }
+    case 'lockpick-done':
+      return `${n(s, a.unitId)} is done lockpicking`;
+    case 'camp-heal':
+      return `${n(s, a.unitId)} fully heals`;
+    case 'camp-search':
+      return `${n(s, a.unitId)} searches for loot`;
+    case 'search-keep': {
+      const id = s.adventure?.camp[a.unitId]?.search?.drawn[a.index];
+      return `${n(s, a.unitId)} keeps ${id ? lootDef(id).name : 'a loot card'}`;
+    }
+    case 'camp-scout':
+      return `${n(s, a.unitId)} scouts`;
+    case 'scout-look':
+      return `${n(s, a.unitId)} looks at the ${a.stack}-point foes`;
+    case 'scout-place':
+      return a.bottom ? 'Put the scouted foe on the bottom' : 'Leave the scouted foe on top';
+    case 'take-spoils': {
+      const id = s.adventure?.spoils[a.index];
+      return `${n(s, a.unitId)} takes ${id ? lootDef(id).name : 'a loot card'}`;
+    }
+    case 'discard-loot': {
+      const u = s.units[a.unitId];
+      const id = u?.side === 'hero' ? u.loot[a.index] : undefined;
+      return `${n(s, a.unitId)} discards ${id ? lootDef(id).name : 'a loot card'}`;
+    }
+    case 'next-day':
+      return 'Start the next day';
+    case 'concede':
+      return 'Concede the adventure';
     case 'foe-begin':
       return 'Foe moves';
     case 'foe-roll':

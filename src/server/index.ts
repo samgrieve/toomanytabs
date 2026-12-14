@@ -8,6 +8,7 @@ import { Hub, Room } from './rooms';
 import { handleApi, readBody } from './stats/api';
 import { importLocalGame } from './importer';
 import { ContentError, ContentStore } from './content';
+import type { ContentKind } from '../content/validate';
 import { ART_MAX_BYTES, getArt, readBytes, saveArt } from './art';
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -111,9 +112,9 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ items: content.list() }));
       return true;
     }
-    const item = url.pathname.match(/^\/api\/content\/(hero|foe)\/([a-z0-9-]+)$/);
+    const item = url.pathname.match(/^\/api\/content\/(hero|foe|encounter|loot)\/([a-z0-9-]+)$/);
     if (item && (req.method === 'PUT' || req.method === 'DELETE')) {
-      const [, kind, id] = item as unknown as [string, 'hero' | 'foe', string];
+      const [, kind, id] = item as unknown as [string, ContentKind, string];
       try {
         if (req.method === 'DELETE') {
           content.remove(kind, id);

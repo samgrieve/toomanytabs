@@ -183,29 +183,44 @@ export interface FoeDef {
   blurb: string;
 }
 
+/** One option on an encounter card. The group votes on which to take. */
 export interface EncounterChoiceDef {
   text: string;
+  /** Whether this choice leads to a battle. A choice without one (an event) skips straight to the rewards. */
   battle: boolean;
-  /** Threat points formula multiplier: points = day × party size × threat. */
+  /** Threat multiplier: the battle is worth day × party size × threat points. Default 1. */
   threat?: number;
+  /** Foes (by id) added to the front of the battle queue, on top of the threat budget. */
+  foes?: string[];
+  /** Anything else about the battle, applied by hand at the table. */
   setup?: string;
   rewards?: RewardDef;
 }
 
+/** What the party gets after a won battle (or straight away after a choice with no battle). */
 export interface RewardDef {
+  /** Counts toward completing the campaign and confronting the villain. */
   progress?: number;
+  /** Training points, for every hero. */
   training?: number;
+  /** Cards drawn from the loot deck into the party's spoils. */
   loot?: number;
+  /** Cards drawn from the rare loot deck into the party's spoils. */
   rareLoot?: number;
 }
+
+export type EncounterDeck = 'general' | 'solo' | 'special' | 'boss';
 
 export interface EncounterDef {
   id: string;
   version: string;
   title: string;
-  deck: 'general' | 'solo' | 'special' | 'boss';
+  /** general: every game. solo: only shuffled in for one hero. special and boss: not drawn yet. */
+  deck: EncounterDeck;
   story: string;
+  /** One to three choices. */
   choices: EncounterChoiceDef[];
+  /** Day rewards, paid on top of the chosen option's rewards. */
   rewards?: RewardDef;
 }
 
@@ -213,7 +228,9 @@ export interface LootDef {
   id: string;
   version: string;
   name: string;
+  /** Rare loot has its own deck. */
   rare: boolean;
   text: string;
-  effect: EffectSpec;
+  /** Not used yet: loot is applied by hand from its text. */
+  effect?: EffectSpec;
 }

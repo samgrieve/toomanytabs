@@ -1,5 +1,5 @@
-import { hero as heroDef } from '../../content';
-import { AWAKEN_COST, FALLBACK_MAX, READY_SLOTS, STOWED_SLOTS, buffHp, defDiceAvailable, maxHp, sameDie, stat, type HeroUnit } from '../../engine';
+import { hero as heroDef, loot as lootDef } from '../../content';
+import { AWAKEN_COST, FALLBACK_MAX, MAX_LOOT, READY_SLOTS, STOWED_SLOTS, buffHp, defDiceAvailable, maxHp, sameDie, stat, type HeroUnit } from '../../engine';
 import { useStore } from '../store';
 import { Emblem, HeroDieFaces, Pips } from './bits';
 import { Icon } from './icons';
@@ -283,11 +283,45 @@ export function HeroMat() {
             })}
           </div>
           <div className="loot-row">
-            {Array.from({ length: 4 }, (_, i) => (
-              <span key={i} className="loot-slot">
-                Loot
-              </span>
-            ))}
+            {Array.from({ length: MAX_LOOT }, (_, i) => {
+              const id = h.loot[i];
+              if (!id)
+                return (
+                  <span key={i} className="loot-slot">
+                    Loot
+                  </span>
+                );
+              const l = lootDef(id);
+              return (
+                <Tip
+                  key={i}
+                  content={
+                    <>
+                      <b>
+                        {l.name}
+                        {l.rare ? ' (rare)' : ''}
+                      </b>
+                      {l.text}
+                      {mine && <em> Apply it by hand, then discard it here.</em>}
+                    </>
+                  }
+                >
+                  <span className={`loot-slot full ${l.rare ? 'rare' : ''}`}>
+                    <span className="loot-name">{l.name}</span>
+                    {mine && (
+                      <button className="loot-x" title={`Discard ${l.name}`} onClick={() => act({ type: 'discard-loot', unitId: h.id, index: i })}>
+                        <Icon name="x" size={11} />
+                      </button>
+                    )}
+                  </span>
+                </Tip>
+              );
+            })}
+            {h.training > 0 && (
+              <Tip content={<><b>Training points</b>Unspent. Spending them on stats and skills comes with training.</>}>
+                <span className="chip tiny training-chip">+{h.training} training</span>
+              </Tip>
+            )}
           </div>
         </div>
       </div>

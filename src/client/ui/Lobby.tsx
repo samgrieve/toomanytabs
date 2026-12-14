@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { HEROES } from '../../content';
 import { PLAYER_COLORS } from '../../shared/protocol';
+import { DEFAULT_MAX_DAYS, DEFAULT_PROGRESS_GOAL } from '../../engine';
 import { saveProfile, useStore } from '../store';
 import { go } from '../App';
 import { Icon } from './icons';
@@ -197,6 +198,7 @@ export function RoomLobby() {
   useStore((s) => s.contentRev); // re-render when Workshop heroes change
   const isHost = room.hostId === me.id;
   const seats = Object.keys(room.claims).length;
+  const adventure = room.options.mode === 'adventure';
   const local = kind === 'local';
   const invite = `${location.origin}${location.pathname}#/room/${room.code}`;
 
@@ -253,24 +255,78 @@ export function RoomLobby() {
           </ul>
           <div className="lobby-options">
             <div className="panel-title" style={{ padding: '4px 0 8px' }}>
-              <Icon name="gear" size={15} /> Sandbox battle
+              <Icon name="gear" size={15} /> Game
             </div>
-            <label className="opt">
-              <span>
-                <Kw k="threat">Threat</Kw> day
+            <div className="opt">
+              <span>Mode</span>
+              <span className="ws-seg">
+                {(
+                  [
+                    ['sandbox', 'Battle'],
+                    ['adventure', 'Adventure'],
+                  ] as const
+                ).map(([id, name]) => (
+                  <button
+                    type="button"
+                    key={id}
+                    disabled={!isHost}
+                    className={(room.options.mode ?? 'sandbox') === id ? 'on' : ''}
+                    onClick={() => send({ t: 'options', options: { mode: id } })}
+                  >
+                    {name}
+                  </button>
+                ))}
               </span>
-              <input
-                type="range"
-                min={1}
-                max={6}
-                value={room.options.day}
-                disabled={!isHost}
-                onChange={(e) => send({ t: 'options', options: { day: Number(e.target.value) } })}
-              />
-              <b className="mono">
-                {room.options.day} → {room.options.day * Math.max(1, seats)} pts
-              </b>
-            </label>
+              <span />
+            </div>
+            {adventure ? (
+              <>
+                <label className="opt">
+                  <span>Days</span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={20}
+                    value={room.options.maxDays ?? DEFAULT_MAX_DAYS}
+                    disabled={!isHost}
+                    onChange={(e) => send({ t: 'options', options: { maxDays: Number(e.target.value) } })}
+                  />
+                  <b className="mono">{room.options.maxDays ?? DEFAULT_MAX_DAYS}</b>
+                </label>
+                <label className="opt">
+                  <span>Progress goal</span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={20}
+                    value={room.options.progressGoal ?? DEFAULT_PROGRESS_GOAL}
+                    disabled={!isHost}
+                    onChange={(e) => send({ t: 'options', options: { progressGoal: Number(e.target.value) } })}
+                  />
+                  <b className="mono">{room.options.progressGoal ?? DEFAULT_PROGRESS_GOAL}</b>
+                </label>
+                <p className="muted small" style={{ margin: '4px 0 0' }}>
+                  Each day: an encounter card, a battle, then lockpicking and camp. Reach the progress goal before the days run out.
+                </p>
+              </>
+            ) : (
+              <label className="opt">
+                <span>
+                  <Kw k="threat">Threat</Kw> day
+                </span>
+                <input
+                  type="range"
+                  min={1}
+                  max={6}
+                  value={room.options.day}
+                  disabled={!isHost}
+                  onChange={(e) => send({ t: 'options', options: { day: Number(e.target.value) } })}
+                />
+                <b className="mono">
+                  {room.options.day} → {room.options.day * Math.max(1, seats)} pts
+                </b>
+              </label>
+            )}
             <label className="opt">
               <span>Foe speed</span>
               <input
@@ -379,7 +435,7 @@ export function RoomLobby() {
               {!isHost && 'Waiting for the host to start.'}
             </span>
             <button className="btn primary big" disabled={!isHost || seats === 0} onClick={() => send({ t: 'start-game' })}>
-              <Icon name="flag" /> Start sandbox battle
+              <Icon name="flag" /> {adventure ? 'Start adventure' : 'Start sandbox battle'}
             </button>
           </div>
         </section>
