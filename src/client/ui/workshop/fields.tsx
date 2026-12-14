@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import type { EffectSpec, EffectTarget, Face, PlacementCode } from '../../../content/schema';
-import { BUFF_TARGETS, PLACEMENT_CODES, type Issue } from '../../../content/validate';
+import { BUFF_TARGETS, DURATIONS, HERO_ONLY_TARGETS, PLACEMENT_CODES, REVIVE_TARGETS, STATS, type Issue } from '../../../content/validate';
 import { HOOKS } from '../../../content/hooks';
-import { autoIcon, autoLabel, describeEffect } from '../../workshop';
+import { autoIcon, autoLabel, describeEffect, type SkillNames } from '../../workshop';
 import { Icon, ICON_CATEGORIES, ICON_NAMES, LUCIDE_NAMES } from '../icons';
 import { DieFace } from '../bits';
 
@@ -178,6 +178,8 @@ export interface EffectEditorProps {
   /** Which ops to offer. */
   ops: EffectSpec['op'][];
   usedBy: 'hero-face' | 'hero-fallback' | 'foe-skill';
+  /** The hero's other skills, for multiply and re-roll. */
+  skills?: { id: string; name: string }[];
 }
 
 const OP_NAMES: Record<EffectSpec['op'], string> = {
@@ -186,12 +188,18 @@ const OP_NAMES: Record<EffectSpec['op'], string> = {
   buff: 'Gain Buff HP',
   snag: 'Bank snags',
   status: 'Status',
+  revive: 'Revive a knocked-out hero',
+  multiply: 'Multiply other dice',
+  reroll: 'Re-roll other dice',
+  loot: 'Draw loot',
+  modify: 'Change a stat',
+  regen: 'Heal each turn',
   none: 'Nothing',
   custom: 'Something else (describe it)',
   hook: 'Coded ability',
 };
 
-function defaultEffect(op: OpChoice, targets: EffectTarget[]): EffectSpec {
+function defaultEffect(op: OpChoice, targets: EffectTarget[], skills: { id: string }[] = []): EffectSpec {
   const t = targets[0];
   if (op.startsWith('hook:')) {
     const h = HOOKS[op.slice(5)];
@@ -210,12 +218,38 @@ function defaultEffect(op: OpChoice, targets: EffectTarget[]): EffectSpec {
       return { op: 'status', status: '', stacks: 1, target: t };
     case 'custom':
       return { op: 'custom', text: '' };
+    case 'revive':
+      return { op: 'revive', amount: 1, target: 'any-hero' };
+    case 'multiply':
+      return { op: 'multiply', factor: 2, skills: skills.slice(0, 1).map((x) => x.id) };
+    case 'reroll':
+      return { op: 'reroll', times: 1, skills: skills.slice(0, 1).map((x) => x.id) };
+    case 'loot':
+      return { op: 'loot', amount: 1 };
+    case 'modify':
+      return { op: 'modify', stat: 'atk', amount: 1, target: 'self', duration: 'turn' };
+    case 'regen':
+      return { op: 'regen', amount: 1, target: 'self', turns: 2 };
     default:
       return { op: 'none' };
   }
 }
 
-export function EffectEditor({ value: e, onChange, targets, ops, usedBy }: EffectEditorProps) {
+function DicePick({ value, skills, onChange }: { value: string[]; skills: { id: string; name: string }[]; onChange: (v: string[]) => void }) {
+  if (!skills.length) return <span className="muted small">This hero has no other skill dice yet.</span>;
+  return (
+    <span className="ws-dicepick">
+      {skills.map((sk) => (
+        <label key={sk.id} className="ws-check">
+          <input type="checkbox" checked={value.includes(sk.id)} onChange={(x) => onChange(x.target.checked ? [...value, sk.id] : value.filter((v) => v !== sk.id))} />
+          {sk.name || sk.id}
+        </label>
+      ))}
+    </span>
+  );
+}
+
+export function EffectEditor({ value: e, onChange, targets, ops, usedBy, skills = [] }: EffectEditorProps) {
   const hooks = Object.values(HOOKS).filter((h) => h.usedBy.includes(usedBy));
   const choices: { id: OpChoice; name: string }[] = [
     ...ops.filter((o) => o !== 'hook').map((o) => ({ id: o as OpChoice, name: OP_NAMES[o] })),
@@ -226,8 +260,8 @@ export function EffectEditor({ value: e, onChange, targets, ops, usedBy }: Effec
   const tids = targets.map((t) => t.id);
   return (
     <span className="ws-effect">
-      <Select value={current} options={choices} onChange={(op) => onChange(defaultEffect(op, tids))} />
-      {(e.op === 'damage' || e.op === 'heal' || e.op === 'buff' || e.op === 'snag') && (
+      <Select value={current} options={choices} onChange={(op) => onChange(defaultEffect(op, tids, skills))} />
+      {(e.op === 'damage' || e.op === 'heal' || e.op === 'buff' || e.op === 'snag' || e.op === 'loot' || e.op === 'regen') && (
         <Num value={e.amount} min={1} onChange={(amount) => onChange({ ...e, amount })} bad={!Number.isInteger(e.amount) || e.amount < 1} width={56} />
       )}
       {e.op === 'status' && (
@@ -247,6 +281,55 @@ export function EffectEditor({ value: e, onChange, targets, ops, usedBy }: Effec
         <>
           <span className="muted">to</span>
           <Select value={e.target} options={targets} onChange={(target) => onChange({ ...e, target })} />
+        </>
+      )}
+      {e.op === 'revive' && (
+        <>
+          <Select value={e.target} options={REVIVE_TARGETS} onChange={(target) => onChange({ ...e, target })} />
+          <span className="muted">with</span>
+          <Num value={e.amount} min={1} onChange={(amount) => onChange({ ...e, amount })} bad={!Number.isInteger(e.amount) || e.amount < 1} width={56} />
+          <span className="muted">Health</span>
+        </>
+      )}
+      {e.op === 'loot' && (
+        <label className="ws-check">
+          <input type="checkbox" checked={!!e.rare} onChange={(x) => onChange({ ...e, rare: x.target.checked || undefined })} /> rare
+        </label>
+      )}
+      {(e.op === 'multiply' || e.op === 'reroll') && (
+        <>
+          <span className="muted">{e.op === 'multiply' ? 'by' : 'times'}</span>
+          {e.op === 'multiply' ? (
+            <Num value={e.factor} min={2} max={10} onChange={(factor) => onChange({ ...e, factor })} width={52} />
+          ) : (
+            <Num value={e.times} min={1} max={10} onChange={(times) => onChange({ ...e, times })} width={52} />
+          )}
+          <span className="muted">for</span>
+          <DicePick value={e.skills} skills={skills} onChange={(v) => onChange({ ...e, skills: v })} />
+        </>
+      )}
+      {e.op === 'modify' && (
+        <>
+          <Num value={e.amount} min={-20} max={20} onChange={(amount) => onChange({ ...e, amount })} bad={!Number.isInteger(e.amount) || e.amount === 0} width={56} />
+          <Select value={e.stat} options={STATS} onChange={(stat) => onChange({ ...e, stat })} />
+          <span className="muted">to</span>
+          <Select value={e.target} options={HERO_ONLY_TARGETS.filter((t) => tids.includes(t.id))} onChange={(target) => onChange({ ...e, target })} />
+          <Select value={e.duration} options={DURATIONS} onChange={(duration) => onChange({ ...e, duration })} />
+        </>
+      )}
+      {e.op === 'regen' && (
+        <>
+          <span className="muted">to</span>
+          <Select value={e.target} options={HERO_ONLY_TARGETS.filter((t) => tids.includes(t.id))} onChange={(target) => onChange({ ...e, target })} />
+          <Select
+            value={e.turns === undefined ? 'battle' : 'turns'}
+            options={[
+              { id: 'turns', name: 'for a number of turns' },
+              { id: 'battle', name: 'for the rest of the battle' },
+            ]}
+            onChange={(v) => onChange({ ...e, turns: v === 'battle' ? undefined : 2 })}
+          />
+          {e.turns !== undefined && <Num value={e.turns} min={1} max={20} onChange={(turns) => onChange({ ...e, turns })} width={52} />}
         </>
       )}
       {e.op === 'damage' && (
@@ -284,7 +367,10 @@ export function EffectEditor({ value: e, onChange, targets, ops, usedBy }: Effec
 // Skill die faces
 // ---------------------------------------------------------------------------
 
-const HERO_FACE_OPS: EffectSpec['op'][] = ['damage', 'heal', 'buff', 'snag', 'status', 'none', 'custom'];
+const HERO_FACE_OPS: EffectSpec['op'][] = ['damage', 'heal', 'buff', 'snag', 'revive', 'multiply', 'reroll', 'loot', 'modify', 'regen', 'status', 'none', 'custom'];
+const COUNTER_OPS = HERO_FACE_OPS.filter((o) => o !== 'multiply' && o !== 'reroll');
+/** Effects for fallback skills and innates (everything except the dice-only ones). */
+export const HERO_ABILITY_OPS: EffectSpec['op'][] = ['damage', 'heal', 'buff', 'snag', 'revive', 'loot', 'modify', 'regen', 'status', 'custom'];
 
 export function FaceEditor({
   face,
@@ -297,6 +383,7 @@ export function FaceEditor({
   counter = false,
   onCopy,
   dieFaces,
+  skills = [],
 }: {
   face: Face;
   onChange: (f: Face) => void;
@@ -311,7 +398,10 @@ export function FaceEditor({
   onCopy?: (to: number[]) => void;
   /** All six faces of the die, so "Copy to…" can pre-tick the other effect faces. */
   dieFaces?: Face[];
+  /** The hero's other skills, for multiply and re-roll faces. */
+  skills?: { id: string; name: string }[];
 }) {
+  const names: SkillNames = Object.fromEntries(skills.map((x) => [x.id, x.name]));
   const [copying, setCopying] = useState<number[] | null>(null);
   const kind = face.kind === 'snag' ? 'snag' : face.kind === 'blank' ? 'blank' : 'effect';
   const setEffect = (effect: EffectSpec) => {
@@ -323,7 +413,7 @@ export function FaceEditor({
       effect,
       label: autoL ? autoLabel(effect) : face.label,
       icon: autoI ? autoIcon(effect) : face.icon,
-      text: describeEffect(effect),
+      text: describeEffect(effect, 'hero', names),
     });
   };
   return (
@@ -355,6 +445,13 @@ export function FaceEditor({
               }
             }}
           />
+          {face.kind === 'snag' && (
+            <>
+              <span className="muted">worth</span>
+              <Num value={face.count ?? 1} min={1} max={5} width={52} onChange={(n) => onChange(n === 1 ? { kind: 'snag' } : { kind: 'snag', count: n })} />
+              <span className="muted">snags</span>
+            </>
+          )}
           {face.kind === 'skill' && !counter && (
             <>
               <span className="muted">placement</span>
@@ -369,7 +466,7 @@ export function FaceEditor({
         {face.kind === 'skill' && (
           <>
             <div className="ws-row">
-              <EffectEditor value={face.effect} onChange={setEffect} targets={targets} ops={HERO_FACE_OPS} usedBy="hero-face" />
+              <EffectEditor value={face.effect} onChange={setEffect} targets={targets} ops={counter ? COUNTER_OPS : HERO_FACE_OPS} usedBy="hero-face" skills={skills} />
             </div>
             <div className="ws-row">
               <span className="muted">label</span>

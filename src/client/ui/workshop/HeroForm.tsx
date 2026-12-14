@@ -5,7 +5,7 @@ import { SNAG_FACE, BLANK_FACE, effectFace, uniqueId } from '../../workshop';
 import { Icon } from '../icons';
 import { ArtPick } from './ArtPick';
 import { DieFace, Emblem, Pips } from '../bits';
-import { Area, ColorPick, EffectEditor, FaceEditor, Field, IconPick, Num, Problems, Segmented, Select, Text, issuesAt } from './fields';
+import { Area, ColorPick, EffectEditor, FaceEditor, HERO_ABILITY_OPS, Field, IconPick, Num, Problems, Segmented, Select, Text, issuesAt } from './fields';
 
 const STAT_NAMES = { hp: 'Health', dex: 'Dexterity', atk: 'Attack', def: 'Defense' } as const;
 const BRANCH_COLORS = ['#c8834b', '#5fb3d9', '#7fcf7a', '#d96c8a', '#a78bfa', '#e5d36a'];
@@ -306,6 +306,11 @@ export function HeroForm({
               <label className="ws-check" style={{ alignSelf: 'flex-end', marginBottom: 8 }}>
                 <input type="checkbox" checked={!!skill.starting} onChange={(e) => setSkill(skill.id, { starting: e.target.checked || undefined })} /> Starting skill
               </label>
+              {!skill.counter && (
+                <label className="ws-check" style={{ alignSelf: 'flex-end', marginBottom: 8 }} title="Skill dice are optional by default: an unused die is kept fresh for a later turn. A must-use die can't be kept, and applies itself at the end of the turn.">
+                  <input type="checkbox" checked={!!skill.mandatory} onChange={(e) => setSkill(skill.id, { mandatory: e.target.checked || undefined })} /> Must be used once rolled
+                </label>
+              )}
               <button type="button" className="btn ghost small danger-text" style={{ marginLeft: 'auto', alignSelf: 'flex-end' }} onClick={() => removeSkill(skill.id)}>
                 <Icon name="x" size={14} /> Remove skill
               </button>
@@ -342,6 +347,7 @@ export function HeroForm({
                   face={f}
                   counter={!!skill.counter}
                   dieFaces={skill.die.faces}
+                  skills={h.skills.filter((x) => x.id !== skill.id && !x.counter).map((x) => ({ id: x.id, name: x.name || 'Unnamed' }))}
                   onCopy={(to) =>
                     setSkill(skill.id, {
                       die: { ...skill.die, faces: skill.die.faces.map((x, k) => (to.includes(k) ? structuredClone(f) : x)) as SkillNodeDef['die']['faces'] },
@@ -372,7 +378,7 @@ export function HeroForm({
               <EffectEditor
                 value={f.effect}
                 targets={HERO_TARGETS}
-                ops={['damage', 'heal', 'buff', 'status', 'custom']}
+                ops={HERO_ABILITY_OPS.filter((o) => o !== 'snag')}
                 usedBy="hero-fallback"
                 onChange={(effect) => set({ fallback: h.fallback.map((x, j) => (j === i ? { ...x, effect } : x)) })}
               />
@@ -419,7 +425,7 @@ function AbilityList({ list, onChange, report, path, empty }: { list: TriggeredA
             <EffectEditor
               value={a.effect}
               targets={AUTO_TARGETS}
-              ops={['damage', 'heal', 'buff', 'snag', 'status', 'custom']}
+              ops={HERO_ABILITY_OPS}
               usedBy="hero-fallback"
               onChange={(effect) => setAt(i, { effect })}
             />

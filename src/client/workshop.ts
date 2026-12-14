@@ -1,7 +1,7 @@
 /** Workshop helpers: server API, templates, and text for effects. */
 import type { EffectSpec, EncounterDef, Face, FoeDef, HeroDef, LootDef } from '../content/schema';
 import type { ContentKind, ContentStatus, Report } from '../content/validate';
-import { CONTENT_KINDS, HERO_TARGETS, FOE_SKILL_TARGETS, slugify } from '../content/validate';
+import { CONTENT_KINDS, DURATIONS, HERO_TARGETS, FOE_SKILL_TARGETS, REVIVE_TARGETS, STATS, slugify } from '../content/validate';
 import { HOOKS } from '../content/hooks';
 
 export interface PlayedVersion {
@@ -234,9 +234,36 @@ export function uniqueId(base: string, taken: (id: string) => boolean): string {
 const heroTarget = (t: string) => HERO_TARGETS.find((x) => x.id === t)?.name ?? t;
 const foeTarget = (t: string) => FOE_SKILL_TARGETS.find((x) => x.id === t)?.name ?? t;
 
-export function describeEffect(e: EffectSpec, who: 'hero' | 'foe' = 'hero'): string {
+/** A hero's skills by id, so multiply and re-roll text can name the dice. */
+export type SkillNames = Record<string, string>;
+
+const diceList = (ids: string[], names: SkillNames) => {
+  const n = ids.map((id) => names[id] ?? id);
+  if (!n.length) return 'other skill dice';
+  return n.length === 1 ? `${n[0]} dice` : `${n.slice(0, -1).join(', ')} and ${n.at(-1)} dice`;
+};
+
+export function describeEffect(e: EffectSpec, who: 'hero' | 'foe' = 'hero', names: SkillNames = {}): string {
   const tgt = who === 'hero' ? heroTarget : foeTarget;
   switch (e.op) {
+    case 'revive':
+      return `Revive ${REVIVE_TARGETS.find((t) => t.id === e.target)?.name ?? 'a knocked-out hero'} with ${e.amount} Health.`;
+    case 'multiply':
+      return `Multiply ${diceList(e.skills, names)} rolled with this by ${e.factor}.`;
+    case 'reroll':
+      return `Re-roll ${diceList(e.skills, names)} rolled with this, ${e.times === 1 ? 'once' : `up to ${e.times} times`}.`;
+    case 'loot':
+      return `Draw ${e.amount} ${e.rare ? 'rare ' : ''}loot card${e.amount === 1 ? '' : 's'}.`;
+    case 'modify': {
+      const st = STATS.find((x) => x.id === e.stat)?.name ?? e.stat;
+      const dur = DURATIONS.find((x) => x.id === e.duration)?.name ?? '';
+      const who2 = e.target === 'self' ? 'Gain' : `Give ${tgt(e.target)}`;
+      return `${who2} ${e.amount > 0 ? '+' : '−'}${Math.abs(e.amount)} ${st} ${dur}.`;
+    }
+    case 'regen': {
+      const len = e.turns ? `for ${e.turns} turn${e.turns === 1 ? '' : 's'}` : 'for the rest of the battle';
+      return `${e.target === 'self' ? 'Heal' : `${tgt(e.target)} heal${e.target === 'all-heroes' ? '' : 's'}`} ${e.amount} at the start of ${e.target === 'self' ? 'your' : 'their'} turn, ${len}.`;
+    }
     case 'damage':
       return `Deal ${e.amount}${e.pierce ? ' piercing' : ''} damage to ${tgt(e.target)}.`;
     case 'heal':
@@ -270,6 +297,18 @@ export function autoLabel(e: EffectSpec): string {
       return String(e.amount);
     case 'status':
       return `×${e.stacks}`;
+    case 'revive':
+      return `↑${e.amount}`;
+    case 'multiply':
+      return `×${e.factor}`;
+    case 'reroll':
+      return `↻${e.times}`;
+    case 'loot':
+      return `${e.amount}`;
+    case 'modify':
+      return `${e.amount > 0 ? '+' : '−'}${Math.abs(e.amount)}`;
+    case 'regen':
+      return `+${e.amount}`;
     default:
       return '?';
   }
@@ -287,6 +326,18 @@ export function autoIcon(e: EffectSpec): string {
       return 'snag';
     case 'status':
       return 'eye';
+    case 'revive':
+      return 'lucide:heart-pulse';
+    case 'multiply':
+      return 'x';
+    case 'reroll':
+      return 'lucide:dices';
+    case 'loot':
+      return 'lucide:gem';
+    case 'modify':
+      return e.amount < 0 ? 'lucide:trending-down' : 'lucide:trending-up';
+    case 'regen':
+      return 'lucide:sprout';
     default:
       return 'star';
   }
