@@ -144,6 +144,8 @@ function migrateState(s: GameState): GameState {
   for (const u of Object.values(s.units)) {
     if (u.side !== 'hero') continue;
     if (typeof u.buffHp !== 'number') u.buffHp = 0;
+    if (!Array.isArray(u.loot)) u.loot = [];
+    if (typeof u.training !== 'number') u.training = 0;
     const t = u.trained as HeroUnit['trained'] & { agi?: number };
     if (t.agi !== undefined) {
       t.dex = (t.dex ?? 0) + t.agi;

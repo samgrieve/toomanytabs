@@ -1,14 +1,16 @@
 import type { DB } from './db';
-import type { FoeDef, HeroDef } from '../content/schema';
-import { BUILTIN_IDS, setCustomContent } from '../content';
-import { normalizeHero, upgradeHero, validate, type ContentKind, type ContentStatus, type Report } from '../content/validate';
+import type { EncounterDef, FoeDef, HeroDef, LootDef } from '../content/schema';
+import { BUILTIN_IDS, setCustomContent, type CustomContent } from '../content';
+import { CONTENT_KINDS, normalizeHero, upgradeHero, validate, type ContentKind, type ContentStatus, type Report } from '../content/validate';
 import { contentHash } from '../engine/rng';
+
+export type ContentData = HeroDef | FoeDef | EncounterDef | LootDef;
 
 export interface ContentRow {
   kind: ContentKind;
   id: string;
   status: ContentStatus;
-  data: HeroDef | FoeDef;
+  data: ContentData;
   hash: string;
   createdAt: number;
   updatedAt: number;
@@ -75,11 +77,13 @@ export class ContentStore {
   }
 
   /** Custom content the engine can run, for the registry and for browsers. */
-  playable(): { heroes: HeroDef[]; foes: FoeDef[] } {
+  playable(): Required<CustomContent> {
     const rows = this.rows().filter((r) => r.status === 'ready');
     return {
       heroes: rows.filter((r) => r.kind === 'hero').map((r) => r.data as HeroDef),
       foes: rows.filter((r) => r.kind === 'foe').map((r) => r.data as FoeDef),
+      encounters: rows.filter((r) => r.kind === 'encounter').map((r) => r.data as EncounterDef),
+      loot: rows.filter((r) => r.kind === 'loot').map((r) => r.data as LootDef),
     };
   }
 
@@ -95,8 +99,8 @@ export class ContentStore {
 
   /** Validate and save one hero or foe. Throws ContentError if it has errors. */
   save(kind: ContentKind, input: unknown, by: string): WorkshopItem {
-    if (kind !== 'hero' && kind !== 'foe') throw new ContentError('Unknown content kind.');
-    let data = input as HeroDef | FoeDef;
+    if (!CONTENT_KINDS.includes(kind)) throw new ContentError('Unknown content kind.');
+    let data = input as ContentData;
     let report = validate(kind, data);
     if (report.errors.length) throw new ContentError(`It has ${report.errors.length} problem(s) to fix first.`, report);
     if (kind === 'hero') {
@@ -139,7 +143,7 @@ export class ContentStore {
     for (const g of games) {
       try {
         for (const s of JSON.parse(g.content) as { kind: string; id: string; version: string; hash: string }[])
-          if (s.kind === 'hero' || s.kind === 'foe') add(`${s.kind}:${s.id}`, s.version, s.hash);
+          if ((CONTENT_KINDS as string[]).includes(s.kind)) add(`${s.kind}:${s.id}`, s.version, s.hash);
       } catch {
         /* ignore malformed rows */
       }

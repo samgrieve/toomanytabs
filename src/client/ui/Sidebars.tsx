@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { FOES } from '../../content';
+import { FOES, encounter as encounterDef, loot as lootDef } from '../../content';
 import { ATTRITION_FROM_ROUND, FALLBACK_MAX, buffHp, maxHp, totalArmor, type GameEvent, type GameState, type HeroUnit } from '../../engine';
 import { useStore } from '../store';
 import { Emblem, HpBar, Pips } from './bits';
@@ -94,14 +94,16 @@ export function PartyPanel() {
   );
 }
 
-/** Adventure layer preview — becomes live in milestone 3. */
+/** The day dial, campaign progress and decks. A preview in sandbox games. */
 export function AdventurePanel() {
   const { game } = useView();
+  const a = game.adventure;
   const angle = (game.day / game.maxDays) * 360;
+  const card = a ? encounterDef(a.card) : null;
   return (
     <section className="panel adventure">
       <div className="panel-title">
-        <Icon name="flag" size={15} /> Adventure <span className="count">preview</span>
+        <Icon name="flag" size={15} /> Adventure {!a && <span className="count">preview</span>}
       </div>
       <div className="adv-body">
         <div className="day-dial" style={{ ['--a' as string]: `${angle}deg` }}>
@@ -111,21 +113,46 @@ export function AdventurePanel() {
           </div>
         </div>
         <div className="adv-cards">
-          <Tip content={<><b>The boss</b>Chosen at the start of an adventure. Reach and defeat it before the days run out. (Coming with the adventure loop.)</>}>
+          <Tip
+            content={
+              a ? (
+                <>
+                  <b>Progress</b>Reach {a.progressGoal} to finish the campaign and confront the villain. (The Tyrant fight comes later.)
+                </>
+              ) : (
+                <>
+                  <b>The boss</b>Reach and defeat it before the days run out. (Coming with the adventure loop.)
+                </>
+              )
+            }
+          >
             <div className="mini-card boss">
               <Icon name="crown" size={18} />
-              <span>Boss</span>
+              <span>{a ? `${a.progress}/${a.progressGoal}` : 'Boss'}</span>
             </div>
           </Tip>
-          <Tip content={<><b>Encounter deck</b>One encounter each day: story, a choice, and usually a battle. (Coming with the adventure loop.)</>}>
+          <Tip
+            content={
+              a ? (
+                <>
+                  <b>Encounter deck</b>
+                  {a.encounterDeck.length} cards left, {a.encounterDiscard.length} used. Loot deck: {a.lootDeck.length}, rare: {a.rareLootDeck.length}.
+                </>
+              ) : (
+                <>
+                  <b>Encounter deck</b>One encounter each day: story, a choice, and usually a battle. Play an Adventure to use it.
+                </>
+              )
+            }
+          >
             <div className="mini-card deck">
               <span className="stack" />
-              <span>Deck</span>
+              <span>{a ? a.encounterDeck.length : 'Deck'}</span>
             </div>
           </Tip>
         </div>
       </div>
-      <div className="adv-foot muted">Sandbox battle · day {game.day} threat</div>
+      <div className="adv-foot muted">{a && card ? `Today: ${card.title}` : `Sandbox battle · day ${game.day} threat`}</div>
     </section>
   );
 }
@@ -190,7 +217,8 @@ export function FoeStrip() {
 
 export function InitiativeTrack() {
   const v = useView();
-  const b = v.b;
+  const between = !!v.game.adventure && v.game.adventure.step !== 'battle';
+  const b = between ? null : v.b;
   const order = b?.order ?? [];
   const attr = (b?.round ?? 0) >= ATTRITION_FROM_ROUND;
   return (
@@ -244,6 +272,14 @@ export function InitiativeTrack() {
 // Event log
 // -------------------------------------------------------------------------------------------
 
+function lootName(id: unknown) {
+  try {
+    return lootDef(String(id)).name;
+  } catch {
+    return 'a loot card';
+  }
+}
+
 function nm(s: GameState, id: unknown) {
   return typeof id === 'string' ? (s.units[id]?.name ?? id) : '—';
 }
@@ -253,7 +289,38 @@ export function describeEvent(s: GameState, e: GameEvent, detail: boolean): { ic
   const actor = nm(s, e.actorUnitId);
   switch (e.type) {
     case 'game_started':
-      return { icon: 'flag', text: `A new sandbox battle begins (threat day ${d.day}).`, cls: 'sys' };
+      return d.mode === 'adventure'
+        ? { icon: 'flag', text: `The adventure begins: ${d.maxDays} days to reach ${d.progressGoal} progress.`, cls: 'sys' }
+        : { icon: 'flag', text: `A new sandbox battle begins (threat day ${d.day}).`, cls: 'sys' };
+    case 'encounter_drawn':
+      return { icon: 'flag', text: `Day ${d.day}: ${d.title}.`, cls: 'round' };
+    case 'voted':
+      return detail ? { icon: 'users', text: `A vote for choice ${Number(d.choice) + 1}.`, cls: 'sys' } : null;
+    case 'choice_made':
+      return { icon: 'check', text: `The group chooses option ${Number(d.choice) + 1}${d.tied ? ' (tie settled at random)' : ''}.`, cls: 'sys' };
+    case 'rewards_paid': {
+      const bits = [d.progress ? `+${d.progress} progress` : '', d.training ? `+${d.training} training` : '', d.loot?.length ? `${d.loot.length} loot` : ''].filter(Boolean);
+      return { icon: 'star', text: `Rewards: ${bits.join(', ') || 'nothing'}.`, cls: 'win' };
+    }
+    case 'camp_started':
+      return { icon: 'leaf', text: 'The party makes camp.', cls: 'round' };
+    case 'camp_healed':
+      return { icon: 'heart', text: `${actor} fully heals${d.revived ? ' and is back on their feet' : ''}.`, cls: 'hero' };
+    case 'camp_searched':
+      return { icon: 'lantern', text: `${actor} gives up ${lootName(d.discarded)} and searches: ${d.snags} snag${d.snags === 1 ? '' : 's'}.`, cls: 'hero' };
+    case 'loot_kept':
+    case 'loot_taken':
+      return { icon: 'lantern', text: `${actor} takes ${d.name}.`, cls: 'hero' };
+    case 'loot_discarded':
+      return { icon: 'lantern', text: `${actor} discards ${d.name}.`, cls: 'hero' };
+    case 'camp_scouted':
+      return { icon: 'eye', text: `${actor} scouts and rolls ${d.roll}.`, cls: 'hero' };
+    case 'scout_looked':
+      return { icon: 'eye', text: d.foeDefId ? `${actor} spots ${FOES[d.foeDefId]?.name ?? d.foeDefId} on the ${d.stack}-point stack.` : `${actor} finds the ${d.stack}-point stack empty.`, cls: 'hero' };
+    case 'scout_placed':
+      return { icon: 'eye', text: d.bottom ? `${actor} sends it to the bottom.` : `${actor} leaves it on top.`, cls: 'hero' };
+    case 'day_ended':
+      return { icon: 'flag', text: `Day ${d.day} ends.`, cls: 'round' };
     case 'foe_entered':
       return { icon: 'eye', text: `${FOES[d.foeDefId]?.name ?? d.foeDefId} enters lane ${['I', 'II', 'III', 'IV'][d.lane]}.`, cls: 'foe' };
     case 'initiative_set':
@@ -302,6 +369,10 @@ export function describeEvent(s: GameState, e: GameEvent, detail: boolean): { ic
       return { icon: 'skull', text: `${nm(s, d.foeId)} is defeated${d.byId ? ` by ${nm(s, d.byId)}` : ''}.`, cls: 'win' };
     case 'battle_ended':
       return { icon: 'flag', text: d.result === 'win' ? `Victory in ${d.rounds} rounds!` : 'The party is wiped out.', cls: d.result === 'win' ? 'win' : 'ko' };
+    case 'game_ended':
+      return s.adventure ? { icon: d.result === 'win' ? 'crown' : 'skull', text: d.result === 'win' ? 'The campaign is complete!' : `The adventure is over: ${d.reason}.`, cls: d.result === 'win' ? 'win' : 'ko' } : null;
+    case 'lockpick_done':
+      return null;
     case 'tweak':
       return { icon: 'wrench', text: `Table tweak: ${nm(s, d.unitId)} ${d.what}${d.after !== undefined ? ` ${d.before}→${d.after}` : ''}.`, cls: 'tweak' };
     case 'takeover':
@@ -314,7 +385,6 @@ export function describeEvent(s: GameState, e: GameEvent, detail: boolean): { ic
     case 'round_ended':
     case 'battle_started':
     case 'deployed':
-    case 'game_ended':
       return null;
     default:
       return detail ? { icon: 'log', text: e.type, cls: 'sys' } : null;

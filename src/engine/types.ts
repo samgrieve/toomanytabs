@@ -42,6 +42,10 @@ export interface HeroUnit {
   snags: number;
   innateUp: boolean;
   statuses: Record<string, number>;
+  /** Loot card ids the hero carries (at most MAX_LOOT). */
+  loot: string[];
+  /** Unspent training points. */
+  training: number;
 }
 
 export interface FoeUnit {
@@ -124,6 +128,54 @@ export interface Battle {
   startedAt: number;
 }
 
+export type StackKey = '1' | '5' | '20';
+
+/** Where the party is in the day: the encounter card, its battle, then the two camp steps. */
+export type DayStep = 'encounter' | 'battle' | 'lockpick' | 'camp';
+
+export type CampPick = 'heal' | 'search' | 'scout';
+
+export interface CampState {
+  pick: CampPick | null;
+  done: boolean;
+  /** Search for loot: the loot given up, the six dice, and the cards drawn to choose one from. */
+  search?: { discarded: string; faces: Face[]; drawn: string[] };
+  /** Scout: the d6, which foe stack was looked at, and the foe on top of it. */
+  scout?: { roll: number; stack: StackKey | null; seen: string | null };
+}
+
+export interface RewardsPaid {
+  progress: number;
+  training: number;
+  loot: string[];
+}
+
+export interface Adventure {
+  step: DayStep;
+  /** The encounter card for today. */
+  card: string;
+  /** playerId → choice index. */
+  votes: Record<PlayerId, number>;
+  /** The choice the group made (after votes and any tie-break). */
+  choice: number | null;
+  /** The choices that tied, if the group's vote was settled at random. */
+  tied: number[] | null;
+  progress: number;
+  progressGoal: number;
+  encounterDeck: string[];
+  encounterDiscard: string[];
+  lootDeck: string[];
+  rareLootDeck: string[];
+  lootDiscard: string[];
+  /** Loot won today, waiting for a hero to take it. Left-overs are discarded when the next day starts. */
+  spoils: string[];
+  /** What today's rewards paid out, once paid. */
+  rewards: RewardsPaid | null;
+  /** Heroes who have finished the lockpicking step. */
+  lockpick: Record<UnitId, boolean>;
+  camp: Record<UnitId, CampState>;
+}
+
 export interface Seat {
   heroId: UnitId;
   playerId: PlayerId;
@@ -166,8 +218,10 @@ export interface GameState {
   party: UnitId[];
   units: Record<UnitId, Unit>;
   /** Shuffled face-down foe stacks by point value. */
-  stacks: Record<'1' | '5' | '20', string[]>;
+  stacks: Record<StackKey, string[]>;
   battle: Battle | null;
+  /** The day cycle. Only in adventure games. */
+  adventure?: Adventure;
   log: GameEvent[];
   content: ContentStamp[];
   /** The heroes and foes this game started with. Missing on saves from before the Workshop. */
@@ -198,6 +252,19 @@ export type HeroAction =
   | { type: 'end-turn'; unitId: UnitId }
   | { type: 'takeover'; heroId: UnitId; playerId: PlayerId };
 
+export type DayAction =
+  | { type: 'vote'; choice: number }
+  | { type: 'lockpick-done'; unitId: UnitId }
+  | { type: 'camp-heal'; unitId: UnitId }
+  | { type: 'camp-search'; unitId: UnitId; discard: number }
+  | { type: 'search-keep'; unitId: UnitId; index: number }
+  | { type: 'camp-scout'; unitId: UnitId }
+  | { type: 'scout-look'; unitId: UnitId; stack: StackKey }
+  | { type: 'scout-place'; unitId: UnitId; bottom: boolean }
+  | { type: 'take-spoils'; unitId: UnitId; index: number }
+  | { type: 'discard-loot'; unitId: UnitId; index: number }
+  | { type: 'next-day' };
+
 export type TweakAction =
   | { type: 'tweak-hp'; unitId: UnitId; delta: number }
   | { type: 'tweak-snags'; unitId: UnitId; delta: number }
@@ -211,7 +278,7 @@ export type SystemAction =
   | { type: 'foe-resolve' }
   | { type: 'end-round' };
 
-export type Action = HeroAction | TweakAction | SystemAction;
+export type Action = HeroAction | DayAction | TweakAction | SystemAction;
 
 export const SYSTEM: PlayerId = '@system';
 

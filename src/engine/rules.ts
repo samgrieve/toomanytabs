@@ -27,6 +27,7 @@ import {
   unitName,
 } from './helpers';
 import { Rng } from './rng';
+import { afterBattle, isDayAction, reduceDay } from './day';
 import {
   SYSTEM,
   type Action,
@@ -135,6 +136,11 @@ function authorize(s: GameState, action: Action, actor: Actor) {
   if (isSystem) fail('System cannot take player actions.');
   const seated = s.seats.some((x) => x.playerId === actor.playerId);
   if (!seated) fail('You are not seated in this game.');
+  if (isDayAction(action)) {
+    if ('unitId' in action && seatOf(s, action.unitId) !== actor.playerId)
+      fail(`${unitName(s, action.unitId)} is controlled by another player.`);
+    return;
+  }
   switch (action.type) {
     case 'begin-battle':
     case 'takeover':
@@ -161,6 +167,7 @@ function authorize(s: GameState, action: Action, actor: Actor) {
 function reduce(ctx: Ctx, action: Action, actor: Actor) {
   const s = ctx.s;
   const b = s.battle;
+  if (isDayAction(action)) return reduceDay(ctx, action);
   switch (action.type) {
     case 'deploy': {
       if (!b || b.phase !== 'deploy') fail('Heroes can only be placed before the battle begins.');
@@ -730,11 +737,12 @@ function checkBattleEnd(ctx: Ctx): boolean {
     for (const st of Object.values(h.skills)) st.spent = false;
     delete h.statuses['kindle-used'];
   }
-  if (s.mode === 'sandbox') endGame(ctx, result === 'win' ? 'win' : 'loss', result === 'win' ? 'battle won' : 'party wiped');
+  if (s.adventure) afterBattle(ctx, result);
+  else endGame(ctx, result === 'win' ? 'win' : 'loss', result === 'win' ? 'battle won' : 'party wiped');
   return true;
 }
 
-function endGame(ctx: Ctx, result: 'win' | 'loss', reason: string) {
+export function endGame(ctx: Ctx, result: 'win' | 'loss', reason: string) {
   const s = ctx.s;
   s.result = result;
   s.endedAt = ctx.now;

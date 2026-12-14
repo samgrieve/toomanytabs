@@ -1,5 +1,5 @@
 import type { Action, GameEvent, GameState, Pos, UndoMeta } from '../engine';
-import type { FoeDef, HeroDef } from '../content/schema';
+import type { EncounterDef, FoeDef, HeroDef, LootDef } from '../content/schema';
 
 export interface Profile {
   id: string;
@@ -18,8 +18,14 @@ export interface RoomPlayer {
 }
 
 export interface RoomOptions {
+  /** Sandbox: one battle on this day. Adventure: the day cycle from day 1. */
+  mode?: 'sandbox' | 'adventure';
   day: number;
   foeStepMs: number;
+  /** Adventure: how many days the party has. */
+  maxDays?: number;
+  /** Adventure: progress needed to finish the campaign. */
+  progressGoal?: number;
 }
 
 export interface RoomView {
@@ -58,7 +64,7 @@ export type ServerMsg =
   | { t: 'error'; message: string }
   | { t: 'toast'; message: string }
   /** Playable Workshop content. Sent on connect and whenever it changes. */
-  | { t: 'content'; heroes: HeroDef[]; foes: FoeDef[] };
+  | { t: 'content'; heroes: HeroDef[]; foes: FoeDef[]; encounters?: EncounterDef[]; loot?: LootDef[] };
 
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 

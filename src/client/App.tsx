@@ -14,7 +14,7 @@ function parseRoute(hash: string): Route {
   if (parts[0] === 'room' && parts[1]) return { page: 'room', code: parts[1].toUpperCase() };
   if (parts[0] === 'local') return { page: 'local' };
   if (parts[0] === 'workshop') {
-    const kind = parts[1] === 'hero' || parts[1] === 'foe' ? parts[1] : undefined;
+    const kind = parts[1] === 'hero' || parts[1] === 'foe' || parts[1] === 'encounter' || parts[1] === 'loot' ? parts[1] : undefined;
     return { page: 'workshop', kind, id: kind ? parts[2] : undefined };
   }
   if (parts[0] === 'ledger') {

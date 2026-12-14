@@ -2,13 +2,12 @@ import { create } from 'zustand';
 import type { Action, GameEvent, GameState, UndoMeta } from '../engine';
 import type { ClientMsg, PresenceHover, Profile, RoomView, ServerMsg } from '../shared/protocol';
 import { PLAYER_COLORS } from '../shared/protocol';
-import { registerDefs, setCustomContent } from '../content';
-import type { FoeDef, HeroDef } from '../content/schema';
+import { registerDefs, setCustomContent, type CustomContent } from '../content';
 
 const CONTENT_KEY = 'toomanytabs.content';
 
 /** Load Workshop content into the registry, keeping the current game's own snapshot on top. */
-function applyContent(custom: { heroes: HeroDef[]; foes: FoeDef[] }, game: GameState | null) {
+function applyContent(custom: CustomContent, game: GameState | null) {
   setCustomContent(custom);
   registerDefs(game?.defs);
 }
@@ -26,7 +25,7 @@ export type Route =
   | { page: 'room'; code: string }
   | { page: 'local' }
   | { page: 'ledger'; tab?: string; gameId?: string }
-  | { page: 'workshop'; kind?: 'hero' | 'foe'; id?: string };
+  | { page: 'workshop'; kind?: 'hero' | 'foe' | 'encounter' | 'loot'; id?: string };
 
 export type Pending =
   | null
@@ -142,7 +141,7 @@ export const useStore = create<Store>((set, get) => ({
         set({ room: msg.room });
         return;
       case 'content': {
-        const custom = { heroes: msg.heroes, foes: msg.foes };
+        const custom = { heroes: msg.heroes, foes: msg.foes, encounters: msg.encounters ?? [], loot: msg.loot ?? [] };
         applyContent(custom, get().game);
         try {
           localStorage.setItem(CONTENT_KEY, JSON.stringify(custom));

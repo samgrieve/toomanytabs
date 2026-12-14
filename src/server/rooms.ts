@@ -150,6 +150,9 @@ export class Room {
         if (me !== this.hostId) return this.err(c, 'Only the host can change options.');
         if (m.options.day !== undefined) this.options.day = Math.max(1, Math.min(10, Math.round(m.options.day)));
         if (m.options.foeStepMs !== undefined) this.options.foeStepMs = Math.max(0, Math.min(3000, Math.round(m.options.foeStepMs)));
+        if (m.options.mode === 'sandbox' || m.options.mode === 'adventure') this.options.mode = m.options.mode;
+        if (m.options.maxDays !== undefined) this.options.maxDays = Math.max(1, Math.min(30, Math.round(m.options.maxDays)));
+        if (m.options.progressGoal !== undefined) this.options.progressGoal = Math.max(1, Math.min(99, Math.round(m.options.progressGoal)));
         if (this.session) this.session.data.state.settings.foeStepMs = this.options.foeStepMs;
         return this.broadcastRoom();
       }
@@ -210,13 +213,28 @@ export class Room {
     const gameId = randomUUID();
     const seed = randomInt(2 ** 31);
     const now = Date.now();
-    const { state } = createGame({ gameId, seed, now, mode: 'sandbox', day: this.options.day, seats, foeStepMs: this.options.foeStepMs });
+    let state;
+    try {
+      ({ state } = createGame({
+        gameId,
+        seed,
+        now,
+        mode: this.options.mode ?? 'sandbox',
+        day: this.options.day,
+        maxDays: this.options.maxDays,
+        progressGoal: this.options.progressGoal,
+        seats,
+        foeStepMs: this.options.foeStepMs,
+      }));
+    } catch (e) {
+      return this.err(c, (e as Error).message);
+    }
     this.gameId = gameId;
     this.seed = seed;
     this.status = 'playing';
     const names = Object.fromEntries([...this.players.values()].map((p) => [p.profile.id, p.profile.name]));
     this.hub.recorder.startGame(state, { roomCode: this.code, seed, playerNames: names });
-    this.session = GameSession.start(state);
+    this.session = GameSession.start(state, state.adventure ? 'the first encounter card was drawn' : undefined);
     this.attachRecorder();
     this.broadcastRoom();
     this.broadcastGame(state.log);
@@ -371,7 +389,7 @@ export class Hub {
   }
 
   private contentMsg(): ServerMsg {
-    return { t: 'content', ...(this.content?.playable() ?? { heroes: [], foes: [] }) };
+    return { t: 'content', ...(this.content?.playable() ?? { heroes: [], foes: [], encounters: [], loot: [] }) };
   }
 
   private handle(c: Conn, m: ClientMsg) {

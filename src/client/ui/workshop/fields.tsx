@@ -61,14 +61,15 @@ export function Area({ value, onChange, placeholder, rows = 2 }: { value: string
 }
 
 /** Whole-number input. Empty or junk becomes NaN so validation can flag it. */
-export function Num({ value, onChange, min, max, bad, width = 64 }: { value: number; onChange: (v: number) => void; min?: number; max?: number; bad?: boolean; width?: number }) {
+export function Num({ value, onChange, min, max, bad, width = 64, step }: { value: number; onChange: (v: number) => void; min?: number; max?: number; bad?: boolean; width?: number; step?: number }) {
   const [text, setText] = useState<string | null>(null);
   return (
     <input
       className={`ws-input num ${bad ? 'bad' : ''}`}
       style={{ width }}
-      inputMode="numeric"
+      inputMode={step && step < 1 ? 'decimal' : 'numeric'}
       type="number"
+      step={step}
       min={min}
       max={max}
       value={text ?? (Number.isFinite(value) ? String(value) : '')}

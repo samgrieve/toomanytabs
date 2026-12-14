@@ -13,6 +13,7 @@ import './ui/table.css';
 import './ui/lobby.css';
 import './ui/ledger.css';
 import './ui/workshop.css';
+import './ui/day.css';
 import { App } from './App';
 import { useStore } from './store';
 
