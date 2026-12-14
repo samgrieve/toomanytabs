@@ -18,9 +18,12 @@ import {
   parseContentFile,
   restoreArt,
   saveItem,
+  uniqueId,
   type WorkshopItem,
 } from '../../workshop';
 import { HeroForm, HeroPreview } from './HeroForm';
+import { parseTemplate } from '../../templateParse';
+import { ICON_NAMES, LUCIDE_NAMES } from '../icons';
 import { FoeForm, FoePreview } from './FoeForm';
 import { Problems } from './fields';
 
@@ -28,6 +31,8 @@ type Def = HeroDef | FoeDef;
 
 /** A copy waiting to be opened in the editor as a new item (set by "Duplicate"). */
 let pendingTemplate: { kind: ContentKind; data: Def } | null = null;
+/** Bumped when a template is opened, so an editor already showing "new" starts again. */
+let templateSeq = 0;
 
 export function Workshop() {
   const route = useStore((s) => s.route);
@@ -36,6 +41,7 @@ export function Workshop() {
   const [items, setItems] = useState<WorkshopItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState<ImportRow[] | null>(null);
+  const [pasting, setPasting] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
   const reload = useCallback(() => {
@@ -76,6 +82,9 @@ export function Workshop() {
           <h1>Workshop</h1>
           <span className="muted">Make and edit your own heroes and foes. Saved on the table server, so everyone who plays here can use them.</span>
         </div>
+        <button className="btn ghost small" onClick={() => setPasting(true)}>
+          <Icon name="log" size={15} /> Paste from template
+        </button>
         <button className="btn ghost small" onClick={() => file.current?.click()}>
           <Icon name="upload" size={15} /> Import
         </button>
@@ -106,7 +115,7 @@ export function Workshop() {
             !error && <p className="muted">Loading…</p>
           ) : kind ? (
             <Editor
-              key={`${kind}/${id ?? 'new'}`}
+              key={`${kind}/${id ?? 'new'}/${templateSeq}`}
               kind={kind}
               id={id}
               items={items}
@@ -124,6 +133,7 @@ export function Workshop() {
           )}
         </main>
       </div>
+      {pasting && <PasteDialog taken={taken} onClose={() => setPasting(false)} />}
       {importing && (
         <ImportDialog
           rows={importing}
@@ -468,6 +478,65 @@ function Modal({ title, children, onClose }: { title: string; children: ReactNod
         {children}
       </div>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function PasteDialog({ taken, onClose }: { taken: (k: ContentKind, id: string) => boolean; onClose: () => void }) {
+  const [text, setText] = useState('');
+  const parsed = useMemo(() => (text.trim() ? parseTemplate(text) : null), [text]);
+  const open = () => {
+    if (!parsed) return;
+    const data = structuredClone(parsed.data) as Def;
+    const notes = [...parsed.notes];
+    const word = data.emblem;
+    data.emblem = ICON_NAMES.includes(word) ? word : LUCIDE_NAMES.includes(`lucide:${word}`) ? `lucide:${word}` : 'star';
+    if (data.emblem === 'star' && word !== 'star') notes.push(`No icon called "${word}", so the emblem is a star for now.`);
+    if (data.id && taken(parsed.kind, data.id)) data.id = uniqueId(data.id, (x) => taken(parsed.kind, x));
+    pendingTemplate = { kind: parsed.kind, data };
+    templateSeq++;
+    if (notes.length) useStore.getState().toast(`Opened with ${notes.length} note${notes.length === 1 ? '' : 's'} to check.`);
+    onClose();
+    go(`#/workshop/${parsed.kind}/new`);
+  };
+  return (
+    <Modal title="Paste from template" onClose={onClose}>
+      <p className="muted small" style={{ margin: '0 0 8px' }}>
+        Paste a hero or foe written with the content guide’s template. It opens in the editor as a new, unsaved {parsed?.kind ?? 'hero or foe'} for you to finish. Faces it doesn’t recognise are kept as “described in words”.
+      </p>
+      <textarea
+        className="ws-input ws-paste"
+        autoFocus
+        rows={14}
+        value={text}
+        placeholder={'Name: Wren          Title: Tidecaller     Colour: #4fb3d9   Emblem: shell\nForm: ranged\nStats: Health 4, Dexterity 3, Attack 1, Defense 1\n…'}
+        onChange={(e) => setText(e.target.value)}
+      />
+      {parsed && (
+        <div className="ws-paste-result">
+          <b>
+            Reads as a {parsed.kind}: {parsed.data.name || 'no name yet'}
+            {parsed.kind === 'hero' ? ` · ${(parsed.data as HeroDef).skills.length} skills` : ` · ${(parsed.data as FoeDef).skills.length} skills`}
+          </b>
+          {parsed.notes.length > 0 && (
+            <ul className="ws-problems note">
+              {parsed.notes.map((n, i) => (
+                <li key={i}>{n}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      <div className="ws-modal-actions">
+        <button className="btn primary" disabled={!parsed} onClick={open}>
+          Open in the editor
+        </button>
+        <button className="btn ghost" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    </Modal>
   );
 }
 

@@ -660,3 +660,18 @@ textarea.ws-input {
   box-shadow: 0 0 0 999px rgba(5, 8, 10, 0.62);
   pointer-events: none;
 }
+
+/* ---- paste from template ---- */
+.ws-modal:has(.ws-paste) {
+  width: min(760px, 94vw);
+}
+.ws-paste {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.ws-paste-result {
+  margin-top: 10px;
+  font-size: 13px;
+}
