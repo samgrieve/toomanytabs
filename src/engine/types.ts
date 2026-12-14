@@ -1,4 +1,5 @@
 import type { AttackForm, Face, StatKey, TargetRule } from '../content/schema';
+import type { ContentDefs } from '../content';
 
 export type PlayerId = string;
 export type UnitId = string;
@@ -167,6 +168,8 @@ export interface GameState {
   battle: Battle | null;
   log: GameEvent[];
   content: ContentStamp[];
+  /** The heroes and foes this game started with. Missing on saves from before the Workshop. */
+  defs?: ContentDefs;
   result: 'win' | 'loss' | null;
   endedAt: number | null;
   settings: { foeStepMs: number };

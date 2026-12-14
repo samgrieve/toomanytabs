@@ -27,10 +27,18 @@ export type EffectSpec =
   | { op: 'snag'; amount: number }
   | { op: 'status'; status: string; stacks: number; target: EffectTarget }
   | { op: 'none' }
-  | { op: 'hook'; id: string; params?: Record<string, number | string | boolean> };
+  | { op: 'hook'; id: string; params?: Record<string, number | string | boolean> }
+  /** Described in words in the Workshop and not coded yet. Content using it stays a Draft. */
+  | { op: 'custom'; text: string };
 
-/** Where a rolled skill face goes when used. */
+/** Where a rolled skill face goes when used (engine behaviour). */
 export type FacePlacement = 'instant' | 'ready' | 'stowed';
+
+/**
+ * Placement code from the content guide: A (your Active slot), AA (an ally's
+ * Active slot), BP (Backup Plan), I (use instantly), L (a Locked slot).
+ */
+export type PlacementCode = 'A' | 'AA' | 'BP' | 'I' | 'L';
 
 export type Face =
   | { kind: 'atk'; value: number }
@@ -46,6 +54,8 @@ export type Face =
       icon: string;
       effect: EffectSpec;
       placement: FacePlacement;
+      /** The write-up's placement code. Faces without one count as "I". */
+      code?: PlacementCode;
       text: string;
     };
 

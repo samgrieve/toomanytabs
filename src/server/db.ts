@@ -67,6 +67,18 @@ const MIGRATIONS: string[] = [
   CREATE INDEX events_type ON events(type);
   CREATE INDEX participants_player ON participants(player_id);
   `,
+  `
+  CREATE TABLE content (
+    kind TEXT NOT NULL,
+    id TEXT NOT NULL,
+    status TEXT NOT NULL,
+    data TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    updated_by TEXT NOT NULL,
+    PRIMARY KEY (kind, id)
+  );
+  `,
 ];
 
 export function openDb(file = process.env.TOOMANYTABS_DB ?? path.resolve('data/toomanytabs.db')): DB {

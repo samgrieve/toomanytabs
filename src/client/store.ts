@@ -2,12 +2,31 @@ import { create } from 'zustand';
 import type { Action, GameEvent, GameState, UndoMeta } from '../engine';
 import type { ClientMsg, PresenceHover, Profile, RoomView, ServerMsg } from '../shared/protocol';
 import { PLAYER_COLORS } from '../shared/protocol';
+import { registerDefs, setCustomContent } from '../content';
+import type { FoeDef, HeroDef } from '../content/schema';
+
+const CONTENT_KEY = 'toomanytabs.content';
+
+/** Load Workshop content into the registry, keeping the current game's own snapshot on top. */
+function applyContent(custom: { heroes: HeroDef[]; foes: FoeDef[] }, game: GameState | null) {
+  setCustomContent(custom);
+  registerDefs(game?.defs);
+}
+
+// Offline play uses the last content this browser saw.
+try {
+  const cached = localStorage.getItem(CONTENT_KEY);
+  if (cached) setCustomContent(JSON.parse(cached));
+} catch {
+  /* ignore */
+}
 
 export type Route =
   | { page: 'home' }
   | { page: 'room'; code: string }
   | { page: 'local' }
-  | { page: 'ledger'; tab?: string; gameId?: string };
+  | { page: 'ledger'; tab?: string; gameId?: string }
+  | { page: 'workshop'; kind?: 'hero' | 'foe'; id?: string };
 
 export type Pending =
   | null
@@ -43,6 +62,8 @@ interface Store {
   pending: Pending;
   tweak: boolean;
   logDetail: boolean;
+  /** Bumps whenever the content registry changes. */
+  contentRev: number;
   transport: Transport | null;
 
   send(msg: ClientMsg): void;
@@ -93,6 +114,7 @@ export const useStore = create<Store>((set, get) => ({
   pending: null,
   tweak: false,
   logDetail: false,
+  contentRev: 0,
   transport: null,
 
   send(msg) {
@@ -119,8 +141,20 @@ export const useStore = create<Store>((set, get) => ({
       case 'room':
         set({ room: msg.room });
         return;
+      case 'content': {
+        const custom = { heroes: msg.heroes, foes: msg.foes };
+        applyContent(custom, get().game);
+        try {
+          localStorage.setItem(CONTENT_KEY, JSON.stringify(custom));
+        } catch {
+          /* storage full: offline play falls back to the built-ins */
+        }
+        set({ contentRev: get().contentRev + 1 });
+        return;
+      }
       case 'game': {
         const prev = get().game;
+        if (msg.state?.defs && msg.state.gameId !== prev?.gameId) registerDefs(msg.state.defs);
         const patch: Partial<Store> = {
           game: msg.state,
           meta: msg.meta,

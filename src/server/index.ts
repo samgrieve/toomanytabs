@@ -7,13 +7,15 @@ import { openDb } from './db';
 import { Hub, Room } from './rooms';
 import { handleApi, readBody } from './stats/api';
 import { importLocalGame } from './importer';
+import { ContentError, ContentStore } from './content';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CLIENT_DIR = process.env.TOOMANYTABS_CLIENT ?? path.resolve(here, '../client');
 
 const db = openDb();
-const hub = new Hub(db);
+const content = new ContentStore(db);
+const hub = new Hub(db, content);
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -83,6 +85,32 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result));
       } catch (err) {
         res.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ error: `Could not import: ${(err as Error).message}` }));
+      }
+      return true;
+    }
+    // Workshop content (heroes and foes made in the app).
+    if (url.pathname === '/api/content' && req.method === 'GET') {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ items: content.list() }));
+      return true;
+    }
+    const item = url.pathname.match(/^\/api\/content\/(hero|foe)\/([a-z0-9-]+)$/);
+    if (item && (req.method === 'PUT' || req.method === 'DELETE')) {
+      const [, kind, id] = item as unknown as [string, 'hero' | 'foe', string];
+      try {
+        if (req.method === 'DELETE') {
+          content.remove(kind, id);
+          res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true }));
+          return true;
+        }
+        const body = JSON.parse(await readBody(req, 2_000_000)) as { data: { id?: string }; by?: string; create?: boolean };
+        if (body?.data?.id !== id) throw new ContentError('The id in the address and the data differ.');
+        if (body.create && content.rows().some((r) => r.kind === kind && r.id === id))
+          throw new ContentError(`There’s already a ${kind} with the id "${id}". Change the name or id.`);
+        const saved = content.save(kind, body.data, String(body.by ?? '').slice(0, 60) || 'someone');
+        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ item: saved }));
+      } catch (err) {
+        const e = err as ContentError;
+        res.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ error: e.message, report: e.report }));
       }
       return true;
     }

@@ -1,0 +1,346 @@
+import { useState, type ReactNode } from 'react';
+import type { EffectSpec, EffectTarget, Face, PlacementCode } from '../../../content/schema';
+import { PLACEMENT_CODES, type Issue } from '../../../content/validate';
+import { HOOKS } from '../../../content/hooks';
+import { autoIcon, autoLabel, describeEffect } from '../../workshop';
+import { Icon, ICON_NAMES } from '../icons';
+import { DieFace } from '../bits';
+
+/** Issues whose path is `path` or inside it. */
+export function issuesAt(issues: Issue[], path: string): Issue[] {
+  return issues.filter((i) => i.path === path || i.path.startsWith(path + '.'));
+}
+
+export function Problems({ issues, kind = 'error' }: { issues: Issue[]; kind?: 'error' | 'code' }) {
+  if (!issues.length) return null;
+  return (
+    <ul className={`ws-problems ${kind}`}>
+      {issues.map((i, n) => (
+        <li key={n}>{i.message}</li>
+      ))}
+    </ul>
+  );
+}
+
+export function Field({ label, children, hint, wide }: { label: string; children: ReactNode; hint?: string; wide?: boolean }) {
+  return (
+    <label className={`ws-field ${wide ? 'wide' : ''}`}>
+      <span className="ws-label">{label}</span>
+      {children}
+      {hint && <span className="ws-hint">{hint}</span>}
+    </label>
+  );
+}
+
+export function Text({
+  value,
+  onChange,
+  placeholder,
+  maxLength = 80,
+  bad,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  maxLength?: number;
+  bad?: boolean;
+}) {
+  return (
+    <input
+      className={`ws-input ${bad ? 'bad' : ''}`}
+      value={value}
+      placeholder={placeholder}
+      maxLength={maxLength}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}
+
+export function Area({ value, onChange, placeholder, rows = 2 }: { value: string; onChange: (v: string) => void; placeholder?: string; rows?: number }) {
+  return <textarea className="ws-input" rows={rows} value={value} placeholder={placeholder} maxLength={400} onChange={(e) => onChange(e.target.value)} />;
+}
+
+/** Whole-number input. Empty or junk becomes NaN so validation can flag it. */
+export function Num({ value, onChange, min, max, bad, width = 64 }: { value: number; onChange: (v: number) => void; min?: number; max?: number; bad?: boolean; width?: number }) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <input
+      className={`ws-input num ${bad ? 'bad' : ''}`}
+      style={{ width }}
+      inputMode="numeric"
+      type="number"
+      min={min}
+      max={max}
+      value={text ?? (Number.isFinite(value) ? String(value) : '')}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(e.target.value === '' ? NaN : Number(e.target.value));
+      }}
+      onBlur={() => setText(null)}
+    />
+  );
+}
+
+export function Select<T extends string | number>({ value, options, onChange }: { value: T; options: { id: T; name: string }[]; onChange: (v: T) => void }) {
+  return (
+    <select
+      className="ws-input"
+      value={String(value)}
+      onChange={(e) => onChange(options.find((o) => String(o.id) === e.target.value)!.id)}
+    >
+      {options.map((o) => (
+        <option key={String(o.id)} value={String(o.id)}>
+          {o.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export function Segmented<T extends string | number>({ value, options, onChange }: { value: T; options: { id: T; name: ReactNode }[]; onChange: (v: T) => void }) {
+  return (
+    <span className="ws-seg">
+      {options.map((o) => (
+        <button type="button" key={String(o.id)} className={o.id === value ? 'on' : ''} onClick={() => onChange(o.id)}>
+          {o.name}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+export function ColorPick({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <span className="ws-color">
+      <input type="color" value={/^#[0-9a-f]{6}$/i.test(value) ? value : '#888888'} onChange={(e) => onChange(e.target.value)} />
+      <span className="mono">{value}</span>
+    </span>
+  );
+}
+
+export function IconPick({ value, onChange, color }: { value: string; onChange: (v: string) => void; color?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="ws-iconpick">
+      <button type="button" className="ws-input icon-btn" onClick={() => setOpen((o) => !o)} style={{ color }}>
+        <Icon name={value} size={18} /> <span>{value}</span>
+      </button>
+      {open && (
+        <span className="ws-icongrid panel">
+          {ICON_NAMES.map((n) => (
+            <button
+              type="button"
+              key={n}
+              title={n}
+              className={n === value ? 'on' : ''}
+              onClick={() => {
+                onChange(n);
+                setOpen(false);
+              }}
+            >
+              <Icon name={n} size={18} />
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Effects
+// ---------------------------------------------------------------------------
+
+type OpChoice = EffectSpec['op'] | `hook:${string}`;
+
+export interface EffectEditorProps {
+  value: EffectSpec;
+  onChange: (e: EffectSpec) => void;
+  targets: { id: EffectTarget; name: string }[];
+  /** Which ops to offer. */
+  ops: EffectSpec['op'][];
+  usedBy: 'hero-face' | 'hero-fallback' | 'foe-skill';
+}
+
+const OP_NAMES: Record<EffectSpec['op'], string> = {
+  damage: 'Damage',
+  heal: 'Heal',
+  armor: 'Ward (Ready slot)',
+  snag: 'Bank snags',
+  status: 'Status',
+  none: 'Nothing',
+  custom: 'Something else (describe it)',
+  hook: 'Coded ability',
+};
+
+function defaultEffect(op: OpChoice, targets: EffectTarget[]): EffectSpec {
+  const t = targets[0];
+  if (op.startsWith('hook:')) {
+    const h = HOOKS[op.slice(5)];
+    return { op: 'hook', id: h.id, params: Object.fromEntries(h.params.map((p) => [p.key, p.default])) };
+  }
+  switch (op as EffectSpec['op']) {
+    case 'damage':
+      return { op: 'damage', amount: 1, target: t };
+    case 'heal':
+      return { op: 'heal', amount: 1, target: targets.includes('self') ? 'self' : t };
+    case 'armor':
+      return { op: 'armor', amount: 1 };
+    case 'snag':
+      return { op: 'snag', amount: 1 };
+    case 'status':
+      return { op: 'status', status: '', stacks: 1, target: t };
+    case 'custom':
+      return { op: 'custom', text: '' };
+    default:
+      return { op: 'none' };
+  }
+}
+
+export function EffectEditor({ value: e, onChange, targets, ops, usedBy }: EffectEditorProps) {
+  const hooks = Object.values(HOOKS).filter((h) => h.usedBy.includes(usedBy));
+  const choices: { id: OpChoice; name: string }[] = [
+    ...ops.filter((o) => o !== 'hook').map((o) => ({ id: o as OpChoice, name: OP_NAMES[o] })),
+    ...hooks.map((h) => ({ id: `hook:${h.id}` as OpChoice, name: h.name })),
+  ];
+  const current: OpChoice = e.op === 'hook' ? `hook:${e.id}` : e.op;
+  if (!choices.some((c) => c.id === current)) choices.push({ id: current, name: e.op === 'hook' ? `Custom ability "${e.id}" (not coded)` : OP_NAMES[e.op] });
+  const tids = targets.map((t) => t.id);
+  return (
+    <span className="ws-effect">
+      <Select value={current} options={choices} onChange={(op) => onChange(defaultEffect(op, tids))} />
+      {(e.op === 'damage' || e.op === 'heal' || e.op === 'armor' || e.op === 'snag') && (
+        <Num value={e.amount} min={1} onChange={(amount) => onChange({ ...e, amount })} bad={!Number.isInteger(e.amount) || e.amount < 1} width={56} />
+      )}
+      {e.op === 'status' && (
+        <>
+          <Text value={e.status} placeholder="status name" maxLength={24} onChange={(status) => onChange({ ...e, status })} />
+          <span className="muted">×</span>
+          <Num value={e.stacks} min={1} onChange={(stacks) => onChange({ ...e, stacks })} width={52} />
+        </>
+      )}
+      {(e.op === 'damage' || e.op === 'heal' || e.op === 'status') && (
+        <>
+          <span className="muted">to</span>
+          <Select value={e.target} options={targets} onChange={(target) => onChange({ ...e, target })} />
+        </>
+      )}
+      {e.op === 'damage' && (
+        <label className="ws-check">
+          <input type="checkbox" checked={!!e.pierce} onChange={(x) => onChange({ ...e, pierce: x.target.checked || undefined })} /> piercing
+        </label>
+      )}
+      {e.op === 'custom' && (
+        <input
+          className={`ws-input grow ${e.text.trim() ? '' : 'bad'}`}
+          value={e.text}
+          maxLength={300}
+          placeholder="What it does, in words. It stays a Draft until it's coded."
+          onChange={(x) => onChange({ ...e, text: x.target.value })}
+        />
+      )}
+      {e.op === 'hook' &&
+        HOOKS[e.id]?.params.map((p) => (
+          <label key={p.key} className="ws-check">
+            {p.label}
+            {p.kind === 'number' ? (
+              <Num value={Number(e.params?.[p.key] ?? p.default)} onChange={(v) => onChange({ ...e, params: { ...e.params, [p.key]: v } })} width={56} />
+            ) : p.kind === 'boolean' ? (
+              <input type="checkbox" checked={!!e.params?.[p.key]} onChange={(x) => onChange({ ...e, params: { ...e.params, [p.key]: x.target.checked } })} />
+            ) : (
+              <Text value={String(e.params?.[p.key] ?? '')} onChange={(v) => onChange({ ...e, params: { ...e.params, [p.key]: v } })} />
+            )}
+          </label>
+        ))}
+    </span>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Skill die faces
+// ---------------------------------------------------------------------------
+
+const HERO_FACE_OPS: EffectSpec['op'][] = ['damage', 'heal', 'armor', 'snag', 'status', 'none', 'custom'];
+
+export function FaceEditor({
+  face,
+  onChange,
+  color,
+  index,
+  issues,
+  code = [],
+  targets,
+}: {
+  face: Face;
+  onChange: (f: Face) => void;
+  color: string;
+  index: number;
+  issues: Issue[];
+  code?: Issue[];
+  targets: { id: EffectTarget; name: string }[];
+}) {
+  const kind = face.kind === 'snag' ? 'snag' : face.kind === 'blank' ? 'blank' : 'effect';
+  const setEffect = (effect: EffectSpec) => {
+    if (face.kind !== 'skill') return;
+    const autoL = face.label === autoLabel(face.effect);
+    const autoI = face.icon === autoIcon(face.effect);
+    onChange({
+      ...face,
+      effect,
+      label: autoL ? autoLabel(effect) : face.label,
+      icon: autoI ? autoIcon(effect) : face.icon,
+      text: describeEffect(effect),
+    });
+  };
+  return (
+    <div className={`ws-face ${issues.length ? 'has-error' : ''}`}>
+      <span className="ws-face-n">{index + 1}</span>
+      <DieFace face={face} color={color} size={34} />
+      <div className="ws-face-body">
+        <div className="ws-row">
+          <Segmented
+            value={kind}
+            options={[
+              { id: 'effect', name: 'Effect' },
+              { id: 'snag', name: 'Snag' },
+              { id: 'blank', name: 'Blank' },
+            ]}
+            onChange={(k) => {
+              if (k === 'snag') onChange({ kind: 'snag' });
+              else if (k === 'blank') onChange({ kind: 'blank' });
+              else if (face.kind !== 'skill') {
+                const effect: EffectSpec = { op: 'damage', amount: 1, target: 'target' };
+                onChange({ kind: 'skill', label: autoLabel(effect), icon: autoIcon(effect), effect, placement: 'instant', code: 'I', text: describeEffect(effect) });
+              }
+            }}
+          />
+          {face.kind === 'skill' && (
+            <>
+              <span className="muted">placement</span>
+              <Select<PlacementCode>
+                value={face.code ?? 'I'}
+                options={PLACEMENT_CODES.map((p) => ({ id: p.code, name: `${p.code}: ${p.text}` }))}
+                onChange={(code) => onChange({ ...face, code })}
+              />
+            </>
+          )}
+        </div>
+        {face.kind === 'skill' && (
+          <>
+            <div className="ws-row">
+              <EffectEditor value={face.effect} onChange={setEffect} targets={targets} ops={HERO_FACE_OPS} usedBy="hero-face" />
+            </div>
+            <div className="ws-row">
+              <span className="muted">label</span>
+              <input className="ws-input" style={{ width: 70 }} maxLength={6} value={face.label} onChange={(e) => onChange({ ...face, label: e.target.value })} />
+              <span className="muted">icon</span>
+              <IconPick value={face.icon} onChange={(icon) => onChange({ ...face, icon })} />
+            </div>
+          </>
+        )}
+        <Problems issues={issues} />
+        <Problems issues={code} kind="code" />
+      </div>
+    </div>
+  );
+}

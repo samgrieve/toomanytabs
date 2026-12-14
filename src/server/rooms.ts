@@ -5,6 +5,7 @@ import { GameSession, SYSTEM, createGame, type Action, type GameEvent, type Sess
 import { PLAYER_COLORS, ROOM_CODE_ALPHABET, type ClientMsg, type Profile, type RoomOptions, type RoomView, type ServerMsg } from '../shared/protocol';
 import type { DB } from './db';
 import { SqliteRecorder } from './recorder';
+import type { ContentStore } from './content';
 
 interface Conn {
   ws: WebSocket;
@@ -199,6 +200,7 @@ export class Room {
   private startGame(c: Conn) {
     const me = c.profile!.id;
     if (me !== this.hostId) return this.err(c, 'Only the host can start the game.');
+    for (const id of Object.keys(this.claims)) if (!HEROES[id]) delete this.claims[id];
     const seats = Object.entries(this.claims)
       .filter(([, pid]) => this.players.has(pid))
       .map(([heroDefId, playerId]) => ({ heroDefId, playerId }));
@@ -319,8 +321,16 @@ export class Room {
 export class Hub {
   rooms = new Map<string, Room>();
   recorder: SqliteRecorder;
+  private conns = new Set<Conn>();
 
-  constructor(public db: DB) {
+  constructor(
+    public db: DB,
+    private content?: ContentStore,
+  ) {
+    content?.subscribe(() => {
+      const m = this.contentMsg();
+      for (const c of this.conns) send(c, m);
+    });
     this.recorder = new SqliteRecorder(db);
     const cutoff = Date.now() - 60 * 24 * 3600 * 1000;
     const rows = db.prepare('SELECT data FROM rooms WHERE updated_at > ?').all(cutoff) as { data: string }[];
@@ -338,6 +348,8 @@ export class Hub {
 
   connection(ws: WebSocket) {
     const c: Conn = { ws, profile: null, room: null };
+    this.conns.add(c);
+    send(c, this.contentMsg());
     ws.on('message', (raw) => {
       let m: ClientMsg;
       try {
@@ -352,7 +364,14 @@ export class Hub {
         send(c, { t: 'error', message: 'Server error: ' + (err as Error).message });
       }
     });
-    ws.on('close', () => c.room?.leave(c, false));
+    ws.on('close', () => {
+      this.conns.delete(c);
+      c.room?.leave(c, false);
+    });
+  }
+
+  private contentMsg(): ServerMsg {
+    return { t: 'content', ...(this.content?.playable() ?? { heroes: [], foes: [] }) };
   }
 
   private handle(c: Conn, m: ClientMsg) {

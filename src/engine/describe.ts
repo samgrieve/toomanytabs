@@ -1,4 +1,4 @@
-import { hero as heroDef } from '../content';
+import { hero as heroDef, withDefs } from '../content';
 import { laneName } from './grid';
 import type { Action, DieRef, GameState, Pos } from './types';
 
@@ -15,6 +15,10 @@ function dieName(s: GameState, unitId: string, d: DieRef): string {
 
 /** Short human label for an action, used by the undo button and logs. */
 export function describeAction(s: GameState, a: Action): string {
+  return withDefs(s.defs, () => describeInner(s, a));
+}
+
+function describeInner(s: GameState, a: Action): string {
   switch (a.type) {
     case 'deploy':
       return `Place ${n(s, a.unitId)} in ${where(a.to)}`;

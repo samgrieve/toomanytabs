@@ -5,6 +5,7 @@ import { useLocal, useOnline } from './transport';
 import { Home, RoomLobby } from './ui/Lobby';
 import { Table } from './ui/Table';
 import { Ledger } from './ui/Ledger';
+import { Workshop } from './ui/workshop/Workshop';
 import { TipLayer } from './ui/Tip';
 import { Icon } from './ui/icons';
 
@@ -12,6 +13,10 @@ function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   if (parts[0] === 'room' && parts[1]) return { page: 'room', code: parts[1].toUpperCase() };
   if (parts[0] === 'local') return { page: 'local' };
+  if (parts[0] === 'workshop') {
+    const kind = parts[1] === 'hero' || parts[1] === 'foe' ? parts[1] : undefined;
+    return { page: 'workshop', kind, id: kind ? parts[2] : undefined };
+  }
   if (parts[0] === 'ledger') {
     if (parts[1] === 'games' && parts[2]) return { page: 'ledger', tab: 'games', gameId: parts[2] };
     return { page: 'ledger', tab: parts[1] };
@@ -55,6 +60,7 @@ export function App() {
 
   let page;
   if (route.page === 'ledger') page = <Ledger key="ledger" />;
+  else if (route.page === 'workshop') page = <Workshop key="workshop" />;
   else if (route.page === 'room' || route.page === 'local') {
     if (!room) page = <Connecting key="connecting" />;
     else if (room.status === 'playing' && game) page = <Table key="table" />;

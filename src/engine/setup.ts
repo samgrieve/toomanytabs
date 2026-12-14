@@ -1,4 +1,4 @@
-import { HEROES, FOES, hero as heroDef, foe as foeDef } from '../content';
+import { HEROES, hero as heroDef, foe as foeDef, foePool, snapshotDefs, withDefs } from '../content';
 import { contentHash } from './rng';
 import { Rng } from './rng';
 import { deployHeroes, emit, placeFoe, type Ctx } from './rules';
@@ -20,6 +20,11 @@ const COPIES: Record<number, number> = { 1: 3, 5: 2, 20: 1 };
 
 export function createGame(o: NewGameOptions): { state: GameState; events: GameEvent[] } {
   if (!o.seats.length) throw new Error('At least one hero is needed.');
+  const defs = snapshotDefs(o.seats.map((x) => x.heroDefId));
+  return withDefs(defs, () => createInner(o, defs));
+}
+
+function createInner(o: NewGameOptions, defs: NonNullable<GameState['defs']>): { state: GameState; events: GameEvent[] } {
   const units: GameState['units'] = {};
   const party: string[] = [];
   const content: ContentStamp[] = [];
@@ -49,12 +54,12 @@ export function createGame(o: NewGameOptions): { state: GameState; events: GameE
     party.push(id);
     content.push({ kind: 'hero', id: d.id, name: d.name, version: d.version, hash: contentHash(d) });
   }
-  for (const f of Object.values(FOES))
+  for (const f of foePool())
     content.push({ kind: 'foe', id: f.id, name: f.name, version: f.version, hash: contentHash(f) });
 
   const rng = new Rng(o.seed);
   const stacks: GameState['stacks'] = { '1': [], '5': [], '20': [] };
-  for (const f of Object.values(FOES)) {
+  for (const f of foePool()) {
     if (f.points === 0) continue;
     const key = String(f.points) as '1' | '5' | '20';
     for (let i = 0; i < (COPIES[f.points] ?? 1); i++) stacks[key].push(f.id);
@@ -80,6 +85,7 @@ export function createGame(o: NewGameOptions): { state: GameState; events: GameE
     battle: null,
     log: [],
     content,
+    defs,
     result: null,
     endedAt: null,
     settings: { foeStepMs: o.foeStepMs ?? 750 },

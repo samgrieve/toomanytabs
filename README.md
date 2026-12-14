@@ -6,7 +6,7 @@ An original, online dice-building tactics game for you and your friends, playabl
 - **Online from the start.** One player creates a room and friends join with a 5-letter code. The server is authoritative, so dice can't desync. Rooms survive server restarts.
 - **The Ledger.** Every game is recorded as an event log. It tracks win rates per player, per hero and per player × hero (with confidence intervals), dice luck against expectation, damage, healing, KOs, undo and tweak counts, MVPs and nemeses, and has a play-by-play replay of each game. You can export everything as CSV, JSON or a full database backup.
 
-The heroes and foes in this build are **placeholders**. Your own designs replace them: see [`docs/content-guide.md`](docs/content-guide.md) for the write-up template.
+The heroes and foes in this build are **placeholders**. Make your own in the **Workshop** (linked from the home page): a form-based editor for heroes and foes with live validation, a preview, and JSON export and import. Workshop content is saved in the server's database, so everyone playing on that server can pick it. Anything the engine can't run yet (an effect described in words, or an uncoded placement) saves as a Draft and shows up under "Needs coding" until it's coded. See [`docs/content-guide.md`](docs/content-guide.md) for the vocabulary.
 
 ## Run it locally
 
