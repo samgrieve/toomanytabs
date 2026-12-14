@@ -141,7 +141,7 @@ function Overview({ d }: { d: LedgerData }) {
         <StatTile icon="crown" label="Party win rate" value={pct(o.winRate)} sub={ci ? `${o.wins}–${o.losses} · 95% CI ${pct(ci[0])}–${pct(ci[1])}` : 'no finished games'} />
         <StatTile icon="hourglass" label="Average battle" value={o.avgRounds !== null ? o.avgRounds.toFixed(1) : '—'} sub={`rounds · ${duration(o.avgDurationMs)}`} />
         <StatTile icon="star" label="Longest win streak" value={o.longestWinStreak} sub={o.currentStreak ? `current: ${o.currentStreak.length} ${o.currentStreak.result === 'win' ? 'win' : 'loss'}${o.currentStreak.length > 1 ? (o.currentStreak.result === 'win' ? 's' : 'es') : ''}` : ''} />
-        <StatTile icon="atk" label="Damage dealt" value={o.damageDealt.toLocaleString()} sub="by heroes, after armor" />
+        <StatTile icon="atk" label="Damage dealt" value={o.damageDealt.toLocaleString()} sub="by heroes, after Defense" />
         <StatTile icon="dice" label="Dice rolled" value={o.rolls.toLocaleString()} sub="by players" />
         <StatTile icon="users" label="Players" value={o.players} sub={o.commonParty ? `favourite party: ${o.commonParty.heroes.join(' + ')} (${o.commonParty.games})` : ''} />
       </div>
@@ -293,8 +293,10 @@ function PlayersTable({ rows }: { rows: PlayerStats[] }) {
     { key: 'rate', label: 'Win rate', sort: (r) => r.rate, render: (r) => <RateBar wins={r.wins} games={r.games} />, tip: 'Finished games only. The band is a 95% Wilson interval.' },
     { key: 'fav', label: 'Favourite hero', sort: (r) => r.favouriteHero, render: (r) => (r.favouriteHero ? <span className="cell-player"><Emblem heroId={r.favouriteHero} size={20} /> {r.heroes[0]?.name}</span> : '—') },
     { key: 'dealt', label: 'Dmg dealt', num: true, sort: (r) => r.damageDealt, render: (r) => n0(r.damageDealt) },
-    { key: 'taken', label: 'Dmg taken', num: true, sort: (r) => r.damageTaken, render: (r) => n0(r.damageTaken), tip: 'Damage that reached Health (after armor).' },
-    { key: 'abs', label: 'Soaked', num: true, sort: (r) => r.absorbed, render: (r) => n0(r.absorbed), tip: 'Damage absorbed by Ready armor.' },
+    { key: 'taken', label: 'Dmg taken', num: true, sort: (r) => r.damageTaken, render: (r) => n0(r.damageTaken), tip: 'Damage that reached Health (after Defense dice and Buff HP).' },
+    { key: 'abs', label: 'Blocked', num: true, sort: (r) => r.absorbed, render: (r) => n0(r.absorbed), tip: 'Damage blocked by Defense dice in Ready slots.' },
+    { key: 'buffg', label: 'Buff given', num: true, sort: (r) => r.buffGiven ?? 0, render: (r) => n0(r.buffGiven ?? 0), tip: 'Buff HP handed out by this player’s heroes.' },
+    { key: 'buffs', label: 'Buff soaked', num: true, sort: (r) => r.buffSoaked ?? 0, render: (r) => n0(r.buffSoaked ?? 0), tip: 'Damage soaked by Buff HP on this player’s heroes.' },
     { key: 'heal', label: 'Healing', num: true, sort: (r) => r.healing, render: (r) => n0(r.healing) },
     { key: 'kills', label: 'Foes felled', num: true, sort: (r) => r.foesDefeated, render: (r) => n0(r.foesDefeated) },
     { key: 'kos', label: 'KOs', num: true, sort: (r) => r.kos, render: (r) => n0(r.kos), tip: 'Times knocked out.' },

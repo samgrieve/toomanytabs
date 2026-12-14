@@ -45,6 +45,9 @@ export const HERO_TARGETS: { id: EffectTarget; name: string }[] = [
   { id: 'all-heroes', name: 'every hero' },
 ];
 
+/** Who a Buff HP effect can go to. */
+export const BUFF_TARGETS: { id: EffectTarget; name: string }[] = HERO_TARGETS.filter((t) => t.id === 'self' || t.id === 'any-hero' || t.id === 'all-heroes');
+
 export const FOE_SKILL_TARGETS: { id: EffectTarget; name: string }[] = [
   { id: 'target', name: 'its targets' },
   { id: 'all-heroes', name: 'every hero' },
@@ -99,7 +102,10 @@ function checkEffect(c: Collector, path: string, e: EffectSpec | undefined, wher
       if (!isInt(e.amount, 1, 99)) c.err(path, `${where}: amount must be a whole number from 1.`);
       if (targets && !targets.includes(e.target)) c.err(path, `${where}: pick who it affects.`);
       return;
-    case 'armor':
+    case 'buff':
+      if (!isInt(e.amount, 1, 99)) c.err(path, `${where}: amount must be a whole number from 1.`);
+      if (!BUFF_TARGETS.some((t) => t.id === e.target)) c.err(path, `${where}: Buff HP goes to yourself, any hero or every hero.`);
+      return;
     case 'snag':
       if (!isInt(e.amount, 1, 99)) c.err(path, `${where}: amount must be a whole number from 1.`);
       return;
@@ -134,8 +140,7 @@ function checkFace(c: Collector, path: string, f: Face | undefined, where: strin
   if (!PLACEMENT_CODES.some((p) => p.code === code)) c.err(path, `${where}: unknown placement.`);
   else if (code === 'AA' || code === 'BP' || code === 'L')
     c.code(path, `${where}: placement ${code} (${PLACEMENT_CODES.find((p) => p.code === code)!.text.toLowerCase()}) isn't coded.`);
-  else if (code === 'A' && f.effect?.op !== 'armor')
-    c.code(path, `${where}: placement A only works for wards so far; other effects in the Active slot aren't coded.`);
+  else if (code === 'A') c.code(path, `${where}: placement A (your Active slot) isn't coded.`);
 }
 
 function requiresCycle(skills: SkillNodeDef[]): string | null {
@@ -159,6 +164,7 @@ function requiresCycle(skills: SkillNodeDef[]): string | null {
 }
 
 export function validateHero(h: HeroDef): Report {
+  h = upgradeHero(h);
   const c = new Collector();
   if (!h || typeof h !== 'object') {
     c.err('', 'Not a hero.');
@@ -292,10 +298,43 @@ export function validate(kind: ContentKind, data: unknown): Report {
 }
 
 /**
+ * Bring heroes saved by older versions up to date. Wards (the old `armor`
+ * effect, placed in a Ready slot) became Buff HP on the hero who used them.
+ */
+export function upgradeHero(h: HeroDef): HeroDef {
+  if (!h || typeof h !== 'object' || !Array.isArray(h.skills)) return h;
+  const wardAmount = (e: unknown): number | null => {
+    const x = e as { op?: string; amount?: unknown } | undefined;
+    return x?.op === 'armor' ? Number(x.amount) : null;
+  };
+  const buff = (n: number): EffectSpec => ({ op: 'buff', amount: n, target: 'self' });
+  const wardText = (t: string | undefined, n: number) => (t && /\bward\b/i.test(t) ? `Gain ${n} Buff HP.` : t);
+  let changed = false;
+  const skills = h.skills.map((sk) => {
+    if (!sk?.die?.faces?.some((f) => f.kind === 'skill' && wardAmount(f.effect) !== null)) return sk;
+    changed = true;
+    const faces = sk.die.faces.map((f): Face => {
+      const n = f.kind === 'skill' ? wardAmount(f.effect) : null;
+      if (f.kind !== 'skill' || n === null) return f;
+      return { ...f, effect: buff(n), code: f.code === 'A' ? 'I' : f.code, placement: 'instant', text: wardText(f.text, n) ?? f.text };
+    }) as typeof sk.die.faces;
+    return { ...sk, die: { ...sk.die, faces } };
+  });
+  const fallback = (h.fallback ?? []).map((fb) => {
+    const n = wardAmount(fb?.effect);
+    if (n === null) return fb;
+    changed = true;
+    return { ...fb, effect: buff(n), text: wardText(fb.text, n) ?? fb.text };
+  });
+  return changed ? { ...h, skills, fallback } : h;
+}
+
+/**
  * Fill in the fields the engine derives, so the editor doesn't have to:
  * each skill's die id and name, and each face's engine placement.
  */
 export function normalizeHero(h: HeroDef): HeroDef {
+  h = upgradeHero(h);
   return {
     ...h,
     skills: h.skills.map((s) => ({
@@ -308,7 +347,7 @@ export function normalizeHero(h: HeroDef): HeroDef {
         kind: 'skill',
         faces: s.die.faces.map((f) =>
           f.kind === 'skill'
-            ? { ...f, code: f.code ?? 'I', placement: f.code === 'A' && f.effect.op === 'armor' ? 'ready' : 'instant' }
+            ? { ...f, code: f.code ?? 'I', placement: 'instant' }
             : f,
         ) as HeroDef['skills'][number]['die']['faces'],
       },

@@ -1,7 +1,7 @@
 import type { DB } from './db';
 import type { FoeDef, HeroDef } from '../content/schema';
 import { BUILTIN_IDS, setCustomContent } from '../content';
-import { normalizeHero, validate, type ContentKind, type ContentStatus, type Report } from '../content/validate';
+import { normalizeHero, upgradeHero, validate, type ContentKind, type ContentStatus, type Report } from '../content/validate';
 import { contentHash } from '../engine/rng';
 
 export interface ContentRow {
@@ -59,7 +59,8 @@ export class ContentStore {
       updated_by: string;
     }[];
     return rows.map((r) => {
-      const data = JSON.parse(r.data);
+      const raw = JSON.parse(r.data);
+      const data = r.kind === 'hero' ? upgradeHero(raw) : raw;
       return {
         kind: r.kind,
         id: r.id,

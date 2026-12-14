@@ -23,7 +23,8 @@ export type EffectTarget =
 export type EffectSpec =
   | { op: 'damage'; amount: number; target: EffectTarget; pierce?: boolean }
   | { op: 'heal'; amount: number; target: EffectTarget }
-  | { op: 'armor'; amount: number }
+  /** Temporary extra HP on top of Health. Lost at the end of battle or on KO. */
+  | { op: 'buff'; amount: number; target: EffectTarget }
   | { op: 'snag'; amount: number }
   | { op: 'status'; status: string; stacks: number; target: EffectTarget }
   | { op: 'none' }

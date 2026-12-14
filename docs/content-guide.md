@@ -25,7 +25,8 @@ The heroes and foes that ship today (Kip, Bramble, Mire Skulker, …) are **plac
 | **Snag** | A miss face. Snags on Attack and Defense dice bank automatically into the **Fallback** meter (max 5). |
 | **Fallback skill** | A skill paid for with banked snags, not dice. One per turn. |
 | **Awaken** | Spend a full meter (5 snags) to upgrade your innate for the rest of the adventure. |
-| **Ready / Stowed** | Armor and ward slots. Ready (4) soaks damage now; Stowed (2) carries between battles. |
+| **Ready / Stowed** | Slots for rolled Defense dice. Each Defense die in Ready (4) blocks that much damage; Stowed (2) carries between battles. |
+| **Buff HP** | Temporary extra HP on top of Health, granted by skills. Damage takes it after Ready Defense dice and before Health (piercing damage and attrition too). Stacks with no cap, can't be healed, and is lost at the end of battle or on a KO. |
 | **Spent** | A skill die that was used is spent until the battle ends. |
 | **Melee / Ranged** | Melee strikes adjacent foes; ranged strikes anything in its lane line of sight (see *Board*). |
 | **Initiative** | Turn order. Each hero rolls their own six-sided initiative die each battle; foes have a fixed number. |
@@ -84,7 +85,7 @@ Skills (up to 16; a 4×4 grid, row 0 at the top):
        - "<N> damage to target"       (optionally "piercing")
        - "<N> damage to every foe" / "to adjacent foes" / "to any foe"
        - "heal <N> self" / "heal <N> any hero" / "heal <N> all heroes"
-       - "<N> ward → Ready slot" / "→ Stowed slot"
+       - "<N> Buff HP self" / "<N> Buff HP any hero" / "<N> Buff HP all heroes"
        - "status <name> ×N on <target>"
        - "snag" / "blank"
        - anything else: describe it in words (it becomes a custom hook)
@@ -107,7 +108,7 @@ Awakened: Riptide: every foe you damage can't move on its next turn.
 Branches: Brine (teal), Foam (white)
 Skills:
   Spray (Brine, col 0 row 0, starting): 1 dmg [I], 1 dmg [I], 2 dmg [A], 2 dmg [BP], snag [I], blank [I]
-  Swell (Foam, col 2 row 0, starting): 1 ward→Ready [A], 1 ward→Ready [AA], heal 1 any hero [I], heal 2 self [BP], snag [I], blank [I]
+  Swell (Foam, col 2 row 0, starting): 1 Buff HP self [I], 1 Buff HP any hero [I], heal 1 any hero [I], heal 2 self [BP], snag [I], blank [I]
   Breaker (Brine, col 0 row 1, requires Spray): 2 dmg to adjacent foes [A] ×2, 3 dmg piercing [L], snag [I], blank [I], blank [I]
 Fallback: Ripple, cost 2: 1 damage to any foe. Flood, cost 4: 1 damage to every foe.
 ```

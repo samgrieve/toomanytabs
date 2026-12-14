@@ -29,13 +29,13 @@ const heal = (n: number, target: 'self' | 'any-hero' = 'any-hero'): Face => ({
   text: target === 'self' ? `Heal yourself for ${n}.` : `Heal any hero for ${n}.`,
 });
 
-const ward = (n: number, icon = 'ward'): Face => ({
+const buff = (n: number, icon = 'ward'): Face => ({
   kind: 'skill',
-  label: String(n),
+  label: `+${n}`,
   icon,
-  effect: { op: 'armor', amount: n },
-  placement: 'ready',
-  text: `Place a ${n}-point ward in a Ready slot. It soaks damage like armor.`,
+  effect: { op: 'buff', amount: n, target: 'self' },
+  placement: 'instant',
+  text: `Gain ${n} Buff HP.`,
 });
 
 const splash = (n: number): Face => ({
@@ -97,7 +97,7 @@ export const KIP: HeroDef = {
       requires: [],
       starting: true,
       branch: 'ward',
-      die: skillDie('kip-glow', 'Glow Ward', [ward(1), ward(1), ward(2), heal(1, 'self'), SNAG, BLANK]),
+      die: skillDie('kip-glow', 'Glow Ward', [buff(1), buff(1), buff(2), heal(1, 'self'), SNAG, BLANK]),
     },
     {
       id: 'kip-starburst',
@@ -133,7 +133,7 @@ export const KIP: HeroDef = {
       row: 1,
       requires: ['kip-glow'],
       branch: 'ward',
-      die: skillDie('kip-halo', 'Halo', [ward(2), ward(2), ward(3), ward(1), SNAG, BLANK]),
+      die: skillDie('kip-halo', 'Halo', [buff(2), buff(2), buff(3), buff(1), SNAG, BLANK]),
     },
   ],
   fallback: [
@@ -170,7 +170,7 @@ export const BRAMBLE: HeroDef = {
     name: 'Rootfast',
     text: 'Cannot be moved by foe skills.',
     upgradedName: 'Deep Roots',
-    upgradedText: 'Cannot be moved, and starts each battle with a 1-point bark ward.',
+    upgradedText: 'Cannot be moved, and starts each battle with 1 Buff HP.',
   },
   branches: [
     { id: 'bark', name: 'Barkskin', color: '#b38a5a' },
@@ -185,7 +185,7 @@ export const BRAMBLE: HeroDef = {
       requires: [],
       starting: true,
       branch: 'bark',
-      die: skillDie('bramble-bark', 'Barkskin', [ward(1, 'bark'), ward(2, 'bark'), ward(2, 'bark'), ward(3, 'bark'), SNAG, BLANK]),
+      die: skillDie('bramble-bark', 'Barkskin', [buff(1, 'bark'), buff(2, 'bark'), buff(2, 'bark'), buff(3, 'bark'), SNAG, BLANK]),
     },
     {
       id: 'bramble-thorns',
@@ -213,7 +213,7 @@ export const BRAMBLE: HeroDef = {
       row: 1,
       requires: ['bramble-bark'],
       branch: 'bark',
-      die: skillDie('bramble-oak', 'Oakheart', [ward(3, 'bark'), ward(2, 'bark'), ward(2, 'bark'), ward(4, 'bark'), SNAG, SNAG]),
+      die: skillDie('bramble-oak', 'Oakheart', [buff(3, 'bark'), buff(2, 'bark'), buff(2, 'bark'), buff(4, 'bark'), SNAG, SNAG]),
     },
     {
       id: 'bramble-briar',
@@ -239,8 +239,8 @@ export const BRAMBLE: HeroDef = {
       id: 'bramble-brace',
       name: 'Brace',
       cost: 2,
-      text: 'Place a 2-point bark ward in a Ready slot.',
-      effect: { op: 'armor', amount: 2 },
+      text: 'Gain 2 Buff HP.',
+      effect: { op: 'buff', amount: 2, target: 'self' },
     },
     {
       id: 'bramble-shove',

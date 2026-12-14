@@ -58,6 +58,10 @@ export interface PlayerStats extends Rate {
   damageDealt: number;
   damageTaken: number;
   absorbed: number;
+  /** Buff HP this player's heroes gave out. */
+  buffGiven: number;
+  /** Damage soaked by Buff HP on this player's heroes. */
+  buffSoaked: number;
   healing: number;
   kos: number;
   foesDefeated: number;
@@ -198,6 +202,8 @@ export function computeLedger(db: DB): Ledger {
         damageDealt: 0,
         damageTaken: 0,
         absorbed: 0,
+        buffGiven: 0,
+        buffSoaked: 0,
         healing: 0,
         kos: 0,
         foesDefeated: 0,
@@ -363,6 +369,7 @@ export function computeLedger(db: DB): Ledger {
           const ps = player(d.targetPlayerId);
           ps.damageTaken += dealt;
           ps.absorbed += Number(d.absorbed) || 0;
+          ps.buffSoaked += Number(d.buffAbsorbed) || 0;
           if (d.sourceSide === 'foe' && d.sourceDefId) {
             const nm = nemesis.get(d.targetPlayerId) ?? new Map();
             inc(nm, d.sourceDefId, dealt);
@@ -372,6 +379,9 @@ export function computeLedger(db: DB): Ledger {
         if (d.sourceSide === 'foe' && d.sourceDefId) foeS(d.sourceDefId).damageDealt += dealt;
         break;
       }
+      case 'buff_gained':
+        if (ev.actor_player_id) player(ev.actor_player_id).buffGiven += Number(d.amount) || 0;
+        break;
       case 'healed': {
         const eff = Number(d.effective) || 0;
         if (ev.actor_player_id) player(ev.actor_player_id).healing += eff;
