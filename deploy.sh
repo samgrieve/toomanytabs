@@ -34,12 +34,22 @@ main() {
 
   echo "==> Fetching from GitHub..."
   git fetch --prune origin
+  local SELF_BEFORE
+  SELF_BEFORE="$(cksum < "$APP_DIR/deploy.sh")"
   # Throws away any local edits to tracked files. data/ and backups/ are
   # git-ignored, so they are never touched.
   git reset --hard "$REF"
   local GIT_SHA
   GIT_SHA="$(git rev-parse --short HEAD)"
   echo "    at $GIT_SHA: $(git log -1 --format=%s)"
+
+  # Bash is running the copy of this script it read before the reset. If the
+  # reset brought a new version, start again with that one, so changes to
+  # deploy.sh work on the first run. TMT_DEPLOY_RESTARTED stops it looping.
+  if [ -z "${TMT_DEPLOY_RESTARTED:-}" ] && [ "$(cksum < "$APP_DIR/deploy.sh")" != "$SELF_BEFORE" ]; then
+    echo "==> deploy.sh changed, restarting with the new version..."
+    TMT_DEPLOY_RESTARTED=1 exec "$APP_DIR/deploy.sh" "$@"
+  fi
 
   # Build first, while the old container keeps serving. If the build fails,
   # set -e stops here and the old container is left running. The build cache

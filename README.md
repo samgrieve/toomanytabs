@@ -55,7 +55,7 @@ Then open `http://<server-ip>:8787`. To update, run `./deploy.sh` again. To roll
 
 Each run:
 
-1. Resets the clone to the latest `main`.
+1. Resets the clone to the latest `main`. If that brought a new `deploy.sh`, it restarts with the new one.
 2. Builds `toomanytabs:local` while the old container keeps serving. A failed build leaves the old container running.
 3. Swaps containers, and copies the database to `backups/` while it is closed. The last 10 copies are kept.
 4. Prunes dangling images and build cache, so the docker vdisk doesn't fill up.
