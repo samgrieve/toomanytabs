@@ -17,6 +17,7 @@ The heroes and foes that ship today (Kip, Bramble, Mire Skulker, …) are **plac
 | **Attack** | How many Attack dice you own. |
 | **Defense** | How many Defense dice you own. |
 | **Skill die** | A custom six-sided die that comes with a skill. Rolling it is optional; you choose which dice to roll each turn. |
+| **Placement** | Where a rolled skill-die face goes. Every face carries one code: **A** place in your Active slot, **AA** place in an ally's Active slot, **BP** place in your Backup Plan, **I** use instantly, **L** place in a Locked slot. |
 | **Snag** | A miss face. Snags on Attack and Defense dice bank automatically into the **Fallback** meter (max 5). |
 | **Fallback skill** | A skill paid for with banked snags, not dice. One per turn. |
 | **Awaken** | Spend a full meter (5 snags) to upgrade your innate for the rest of the adventure. |
@@ -68,7 +69,14 @@ Skills (up to 16; a 4×4 grid, row 0 at the top):
     Position:  col 0–3, row 0–3
     Requires:  <skill names, any one unlocks it> | none
     Starting:  yes | no
-    Die faces (exactly six), each one of:
+    Die faces (exactly six), each written as "<effect> [<placement>]".
+    Placement (where the die goes when it shows that face), one of:
+       A   place in Active slot
+       AA  place in Ally's Active slot
+       BP  place in Backup Plan
+       I   use Instantly
+       L   place in a Locked slot
+    Effect, one of:
        - "<N> damage to target"       (optionally "piercing")
        - "<N> damage to every foe" / "to adjacent foes" / "to any foe"
        - "heal <N> self" / "heal <N> any hero" / "heal <N> all heroes"
@@ -94,9 +102,9 @@ Innate: Undertow: the first foe you damage each battle can't move on its next tu
 Awakened: Riptide: every foe you damage can't move on its next turn.
 Branches: Brine (teal), Foam (white)
 Skills:
-  Spray (Brine, col 0 row 0, starting): 1 dmg, 1 dmg, 2 dmg, 2 dmg, snag, blank
-  Swell (Foam, col 2 row 0, starting): 1 ward→Ready, 1 ward→Ready, heal 1 any hero, heal 2 self, snag, blank
-  Breaker (Brine, col 0 row 1, requires Spray): 2 dmg to adjacent foes ×2, 3 dmg piercing, snag, blank, blank
+  Spray (Brine, col 0 row 0, starting): 1 dmg [I], 1 dmg [I], 2 dmg [A], 2 dmg [BP], snag [I], blank [I]
+  Swell (Foam, col 2 row 0, starting): 1 ward→Ready [A], 1 ward→Ready [AA], heal 1 any hero [I], heal 2 self [BP], snag [I], blank [I]
+  Breaker (Brine, col 0 row 1, requires Spray): 2 dmg to adjacent foes [A] ×2, 3 dmg piercing [L], snag [I], blank [I], blank [I]
 Fallback: Ripple, cost 2: 1 damage to any foe. Flood, cost 4: 1 damage to every foe.
 ```
 
