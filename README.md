@@ -41,6 +41,39 @@ docker build -t toomanytabs .
 docker run -p 8787:8787 -v toomanytabs-data:/data toomanytabs
 ```
 
+### Home server (Unraid) with deploy.sh
+
+`deploy.sh` builds the image on the server from GitHub `main`, so no image is published anywhere. Set it up once as root:
+
+```bash
+cd /mnt/cache/appdata
+git clone https://github.com/samgrieve/toomanytabs.git
+cd toomanytabs && ./deploy.sh
+```
+
+Then open `http://<server-ip>:8787`. To update, run `./deploy.sh` again. To roll back, run `./deploy.sh <commit>`.
+
+Each run:
+
+1. Resets the clone to the latest `main`.
+2. Builds `toomanytabs:local` while the old container keeps serving. A failed build leaves the old container running.
+3. Swaps containers, and copies the database to `backups/` while it is closed. The last 10 copies are kept.
+4. Prunes dangling images and build cache, so the docker vdisk doesn't fill up.
+5. Waits for `/api/health`.
+
+The database lives in `data/` next to the script. Both `data/` and `backups/` are git-ignored.
+
+| Env var | Default | What it does |
+|---|---|---|
+| `HOST_PORT` | `8787` | Port on the server |
+| `RUN_AS` | `99:100` | User the container runs as (Unraid's nobody:users) |
+| `DATA_DIR` | `./data` | Where the SQLite database lives |
+| `KEEP_BACKUPS` | `10` | Database backups to keep |
+
+Usage: `HOST_PORT=8790 ./deploy.sh`.
+
+To let friends outside your network join, use Tailscale or a reverse proxy such as SWAG or Nginx Proxy Manager. A reverse proxy must pass WebSockets on `/ws`, because the online rooms use them.
+
 ## Playing online with friends
 
 Any small Node host that keeps a **persistent disk** works, such as Fly.io, Railway or Render with a volume, or a home server. The stats database is a single SQLite file, so it must sit on a disk that survives redeploys. Mount it at `/data` with the Dockerfile above. The Ledger also has a **Database backup** download.
