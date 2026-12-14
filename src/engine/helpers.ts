@@ -83,7 +83,9 @@ export function rollableDice(h: HeroUnit): DieRef[] {
   const out: DieRef[] = [];
   for (let i = 0; i < stat(h, 'atk'); i++) out.push({ kind: 'atk', index: i });
   for (let i = 0; i < defDiceAvailable(h); i++) out.push({ kind: 'def', index: i });
-  for (const [skillId, st] of Object.entries(h.skills)) if (st.learned && !st.spent) out.push({ kind: 'skill', skillId });
+  const def = heroDef(h.defId);
+  for (const [skillId, st] of Object.entries(h.skills))
+    if (st.learned && !st.spent && !def.skills.find((x) => x.id === skillId)?.counter) out.push({ kind: 'skill', skillId });
   return out;
 }
 

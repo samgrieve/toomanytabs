@@ -366,7 +366,9 @@ textarea.ws-input {
   z-index: 30;
   top: calc(100% + 4px);
   left: 0;
-  width: 280px;
+  width: 340px;
+  max-height: 380px;
+  overflow: auto;
   padding: 6px;
   display: grid;
   grid-template-columns: repeat(8, 1fr);
@@ -550,4 +552,126 @@ textarea.ws-input {
   .ws-side {
     position: static;
   }
+}
+
+/* ---- round 2: innate effects, counter dice, copy faces ---- */
+.ws-subhead {
+  margin: 14px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+  gap: 12px;
+}
+.ws-ability {
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.ws-abilities > .btn {
+  margin-top: 6px;
+}
+.ws-counter {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ws-counter > .btn {
+  align-self: flex-start;
+}
+.ws-counter-step {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  background: var(--bg-3);
+  border: 1.5px solid var(--line-2);
+  color: var(--cream);
+}
+.ws-copy {
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+.ws-icon-search {
+  grid-column: 1 / -1;
+  margin-bottom: 4px;
+}
+.ws-icon-cat {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  color: var(--muted);
+  padding: 6px 2px 2px;
+}
+
+/* ---- token images ---- */
+.ws-art {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ws-art-thumb {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--bg-2);
+  color: var(--muted);
+  flex: none;
+}
+.ws-art-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ws-crop {
+  position: relative;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.ws-crop:active {
+  cursor: grabbing;
+}
+.ws-crop img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+  pointer-events: none;
+}
+.ws-crop-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid;
+  box-shadow: 0 0 0 999px rgba(5, 8, 10, 0.62);
+  pointer-events: none;
+}
+
+/* ---- paste from template ---- */
+.ws-modal:has(.ws-paste) {
+  width: min(760px, 94vw);
+}
+.ws-paste {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.ws-paste-result {
+  margin-top: 10px;
+  font-size: 13px;
 }

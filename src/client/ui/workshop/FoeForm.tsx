@@ -2,6 +2,7 @@ import type { FoeDef, FoeSkillDef } from '../../../content/schema';
 import { FOE_SKILL_TARGETS, slugify, type Report } from '../../../content/validate';
 import { describeEffect, uniqueId } from '../../workshop';
 import { Icon } from '../icons';
+import { ArtPick } from './ArtPick';
 import { Emblem } from '../bits';
 import { Area, EffectEditor, Field, IconPick, Num, Problems, Segmented, Text, issuesAt } from './fields';
 
@@ -31,6 +32,9 @@ export function FoeForm({ foe: f, onChange, report, readOnly, isNew }: { foe: Fo
           <Field label="Emblem">
             <IconPick value={f.emblem} onChange={(emblem) => set({ emblem })} />
           </Field>
+          <Field label="Token image" hint="Optional. Shown instead of the emblem.">
+            <ArtPick value={f.art} ringColor="#e0565b" onChange={(art) => set({ art })} />
+          </Field>
           <Field label="Points" hint="20 = an elite that jumps to the top of initiative.">
             <Segmented
               value={f.points}
@@ -52,7 +56,7 @@ export function FoeForm({ foe: f, onChange, report, readOnly, isNew }: { foe: Fo
             <Area value={f.blurb} onChange={(blurb) => set({ blurb })} placeholder="One line." />
           </Field>
         </div>
-        <Problems issues={[...err('id'), ...err('name'), ...err('family'), ...err('version'), ...err('emblem'), ...err('points'), ...err('form')]} />
+        <Problems issues={[...err('id'), ...err('name'), ...err('family'), ...err('version'), ...err('emblem'), ...err('art'), ...err('points'), ...err('form')]} />
       </section>
 
       <section className="ws-section">

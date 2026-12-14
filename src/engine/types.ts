@@ -20,6 +20,8 @@ export interface ArmorChip {
 export interface HeroSkillState {
   learned: boolean;
   spent: boolean;
+  /** Current value of a counter die (1-6), while a battle is on. */
+  counter?: number;
 }
 
 export interface HeroUnit {
@@ -46,6 +48,8 @@ export interface HeroUnit {
   loot: string[];
   /** Unspent training points. */
   training: number;
+  /** "Once per battle" abilities that have already fired this battle. */
+  triggered?: Record<string, number>;
 }
 
 export interface FoeUnit {
@@ -249,6 +253,8 @@ export type HeroAction =
   | { type: 'keep-face'; unitId: UnitId; rolledIndex: number }
   | { type: 'fallback'; unitId: UnitId; skillId: string; targetId?: UnitId }
   | { type: 'drop-armor'; unitId: UnitId; slot: 'ready' | 'stowed'; index: number }
+  /** Move a counter die up or down by hand. Allowed at any time during the battle. */
+  | { type: 'counter'; unitId: UnitId; skillId: string; delta: number }
   | { type: 'end-turn'; unitId: UnitId }
   | { type: 'takeover'; heroId: UnitId; playerId: PlayerId };
 

@@ -2,7 +2,7 @@
 
 The Too Many Tabs rules engine is driven by data. Every hero, foe, encounter and loot item is a short, typed description, and the engine and table read those descriptions.
 
-**Heroes and foes:** use the in-app **Workshop** (home page → Workshop). It has a form for every field below, checks it as you type, and saves to the server. Ready content is playable straight away. Anything the engine can't run yet saves as a Draft and is listed under *Needs coding*; once it is coded, it appears as a named option in the Workshop's effect list.
+**Heroes and foes:** use the in-app **Workshop** (home page → Workshop). It has a form for every field below, checks it as you type, and saves to the server. Ready content is playable straight away. Anything the engine can't run yet saves as a Draft and is listed under *Needs coding*; once it is coded, it appears as a named option in the Workshop's effect list. If you've already written a hero or foe with the templates below, use **Paste from template** in the Workshop to turn it into a pre-filled draft.
 
 **Encounters and loot**, or anything else: write it up in plain English using the templates below and hand it over. It gets encoded into `src/content/` (types in `src/content/schema.ts`).
 

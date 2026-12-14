@@ -7,7 +7,7 @@
  *   saves as a Draft and stays out of rooms until the hook is coded.
  * - `notes` are reminders that don't affect play-readiness.
  */
-import type { EffectSpec, EffectTarget, EncounterDef, Face, FoeDef, HeroDef, LootDef, PlacementCode, RewardDef, SkillNodeDef } from './schema';
+import type { EffectSpec, EffectTarget, EncounterDef, Face, FoeDef, HeroDef, LootDef, PlacementCode, RewardDef, SkillNodeDef, Trigger, TriggeredAbility } from './schema';
 import { BUILTIN_IDS } from './index';
 import { HOOKS } from './hooks';
 
@@ -49,6 +49,19 @@ export const HERO_TARGETS: { id: EffectTarget; name: string }[] = [
 /** Who a Buff HP effect can go to. */
 export const BUFF_TARGETS: { id: EffectTarget; name: string }[] = HERO_TARGETS.filter((t) => t.id === 'self' || t.id === 'any-hero' || t.id === 'all-heroes');
 
+/** Targets that need no choice, for effects that fire on their own (innates, counter dice). */
+export const AUTO_TARGETS: { id: EffectTarget; name: string }[] = HERO_TARGETS.filter((t) => t.id !== 'any-foe' && t.id !== 'any-hero');
+
+export const TRIGGERS: { id: Trigger; name: string }[] = [
+  { id: 'battle-start', name: 'At the start of each battle' },
+  { id: 'turn-start', name: 'At the start of your turn' },
+  { id: 'snag-banked', name: 'When you bank a snag' },
+  { id: 'meter-full', name: 'When your Fallback meter fills' },
+  { id: 'damaged', name: 'When you lose Health' },
+  { id: 'foe-ko', name: 'When you defeat a foe' },
+  { id: 'round-end', name: 'At the end of each round' },
+];
+
 export const FOE_SKILL_TARGETS: { id: EffectTarget; name: string }[] = [
   { id: 'target', name: 'its targets' },
   { id: 'all-heroes', name: 'every hero' },
@@ -56,6 +69,7 @@ export const FOE_SKILL_TARGETS: { id: EffectTarget; name: string }[] = [
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const HEX = /^#[0-9a-fA-F]{6}$/;
+export const ART_ID = /^[a-f0-9]{24}$/;
 
 export function slugify(text: string): string {
   return (
@@ -130,18 +144,33 @@ function checkEffect(c: Collector, path: string, e: EffectSpec | undefined, wher
   }
 }
 
-function checkFace(c: Collector, path: string, f: Face | undefined, where: string) {
+function checkFace(c: Collector, path: string, f: Face | undefined, where: string, counter = false) {
   if (!f || typeof f !== 'object') return c.err(path, `${where}: missing.`);
-  if (f.kind === 'snag' || f.kind === 'blank') return;
-  if (f.kind !== 'skill') return c.err(path, `${where}: a skill die face is an effect, a snag or a blank.`);
+  if (f.kind === 'blank') return;
+  if (f.kind === 'snag' && !counter) return;
+  if (f.kind !== 'skill') return c.err(path, counter ? `${where}: a counter step is an effect or nothing.` : `${where}: a skill die face is an effect, a snag or a blank.`);
   if (blank(f.label)) c.err(path, `${where}: give it a short label for the die.`);
   else if (f.label.length > 6) c.err(path, `${where}: keep the label to 6 characters so it fits on the die.`);
-  checkEffect(c, path, f.effect, where, HERO_TARGETS.map((t) => t.id));
+  checkEffect(c, path, f.effect, where, (counter ? AUTO_TARGETS : HERO_TARGETS).map((t) => t.id));
+  if (counter) return;
   const code = f.code ?? 'I';
   if (!PLACEMENT_CODES.some((p) => p.code === code)) c.err(path, `${where}: unknown placement.`);
   else if (code === 'AA' || code === 'BP' || code === 'L')
     c.code(path, `${where}: placement ${code} (${PLACEMENT_CODES.find((p) => p.code === code)!.text.toLowerCase()}) isn't coded.`);
   else if (code === 'A') c.code(path, `${where}: placement A (your Active slot) isn't coded.`);
+}
+
+function checkAbilities(c: Collector, path: string, list: TriggeredAbility[] | undefined, where: string) {
+  if (list === undefined) return;
+  if (!Array.isArray(list)) return c.err(path, `${where}: bad effects list.`);
+  const ids = new Set<string>();
+  list.forEach((a, i) => {
+    const p = `${path}.${i}`;
+    if (blank(a.id) || ids.has(a.id)) c.err(p, `${where}: bad or duplicate ability id.`);
+    ids.add(a.id);
+    if (!TRIGGERS.some((t) => t.id === a.trigger)) c.err(p, `${where}: pick when it happens.`);
+    checkEffect(c, p, a.effect, `${where} (${TRIGGERS.find((t) => t.id === a.trigger)?.name.toLowerCase() ?? 'effect'})`, AUTO_TARGETS.map((t) => t.id));
+  });
 }
 
 function requiresCycle(skills: SkillNodeDef[]): string | null {
@@ -178,6 +207,7 @@ export function validateHero(h: HeroDef): Report {
   if (blank(h.version)) c.err('version', 'Give it a version label, such as v1.');
   if (!HEX.test(h.color ?? '')) c.err('color', 'Pick a colour.');
   if (blank(h.emblem)) c.err('emblem', 'Pick an emblem.');
+  if (h.art !== undefined && !ART_ID.test(h.art)) c.err('art', 'The token image reference is broken. Upload it again.');
   if (h.form !== 'melee' && h.form !== 'ranged') c.err('form', 'Melee or ranged?');
 
   const stats = h.stats ?? ({} as HeroDef['stats']);
@@ -193,7 +223,10 @@ export function validateHero(h: HeroDef): Report {
 
   if (blank(h.innate?.name) || blank(h.innate?.text)) c.err('innate', 'Name and describe the innate.');
   if (blank(h.innate?.upgradedName) || blank(h.innate?.upgradedText)) c.err('innate.upgraded', 'Name and describe the awakened innate.');
-  else c.note('innate', 'Innates show on the hero mat; their effect is applied by hand for now.');
+  checkAbilities(c, 'innate.effects', h.innate?.effects, h.innate?.name || 'Innate');
+  checkAbilities(c, 'innate.upgradedEffects', h.innate?.upgradedEffects, h.innate?.upgradedName || 'Awakened innate');
+  if (!h.innate?.effects?.length && !h.innate?.upgradedEffects?.length)
+    c.note('innate', 'The innate has no effects, so it is text only and applied by hand.');
 
   const branches = Array.isArray(h.branches) ? h.branches : [];
   if (!branches.length) c.err('branches', 'Add at least one branch.');
@@ -225,8 +258,18 @@ export function validateHero(h: HeroDef): Report {
       cells.set(k, nm);
     }
     const faces = s.die?.faces;
+    const isCounter = !!s.counter;
     if (!Array.isArray(faces) || faces.length !== 6) c.err(`${p}.die`, `${nm}: the die needs exactly six faces.`);
-    else faces.forEach((f, j) => checkFace(c, `${p}.die.faces.${j}`, f, `${nm}, face ${j + 1}`));
+    else faces.forEach((f, j) => checkFace(c, `${p}.die.faces.${j}`, f, isCounter ? `${nm}, value ${j + 1}` : `${nm}, face ${j + 1}`, isCounter));
+    if (s.counter) {
+      const k = s.counter;
+      if (!isInt(k.start, 1, 6)) c.err(`${p}.counter`, `${nm}: the counter starts at 1 to 6.`);
+      if (!PLACEMENT_CODES.some((x) => x.code === k.code)) c.err(`${p}.counter`, `${nm}: pick where the counter die sits.`);
+      (k.triggers ?? []).forEach((t, j) => {
+        if (!TRIGGERS.some((x) => x.id === t.trigger)) c.err(`${p}.counter.triggers.${j}`, `${nm}: pick when it changes.`);
+        if (!Number.isInteger(t.delta) || t.delta === 0 || Math.abs(t.delta) > 5) c.err(`${p}.counter.triggers.${j}`, `${nm}: change it by −5 to +5, not 0.`);
+      });
+    }
   });
   skills.forEach((s, i) => {
     for (const r of s.requires ?? []) {
@@ -236,7 +279,6 @@ export function validateHero(h: HeroDef): Report {
   });
   const loop = requiresCycle(skills);
   if (loop) c.err('skills', `The "requires" links loop back on themselves (at ${skills.find((s) => s.id === loop)?.name}). No one could ever train them.`);
-  if (skills.length && !skills.some((s) => s.starting)) c.err('skills', 'Mark at least one starting skill.');
 
   const fallback = Array.isArray(h.fallback) ? h.fallback : [];
   const fbIds = new Set<string>();
@@ -265,6 +307,7 @@ export function validateFoe(f: FoeDef): Report {
   if (blank(f.family)) c.err('family', 'Give it a family.');
   if (blank(f.version)) c.err('version', 'Give it a version label, such as v1.');
   if (blank(f.emblem)) c.err('emblem', 'Pick an emblem.');
+  if (f.art !== undefined && !ART_ID.test(f.art)) c.err('art', 'The token image reference is broken. Upload it again.');
   if (![1, 5, 20].includes(f.points)) c.err('points', 'Points are 1, 5 or 20.');
   if (f.form !== 'melee' && f.form !== 'ranged') c.err('form', 'Melee or ranged?');
   if (!isInt(f.hp, 1)) c.err('hp', 'Health must be a whole number from 1.');
@@ -414,7 +457,7 @@ export function normalizeHero(h: HeroDef): HeroDef {
         // Die ids are global, so prefix them with the hero's id.
         id: `${h.id}:${s.id}`,
         name: s.name,
-        kind: 'skill',
+        kind: s.counter ? 'counter' : 'skill',
         faces: s.die.faces.map((f) =>
           f.kind === 'skill'
             ? { ...f, code: f.code ?? 'I', placement: 'instant' }

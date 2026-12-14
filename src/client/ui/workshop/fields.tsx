@@ -3,7 +3,7 @@ import type { EffectSpec, EffectTarget, Face, PlacementCode } from '../../../con
 import { BUFF_TARGETS, PLACEMENT_CODES, type Issue } from '../../../content/validate';
 import { HOOKS } from '../../../content/hooks';
 import { autoIcon, autoLabel, describeEffect } from '../../workshop';
-import { Icon, ICON_NAMES } from '../icons';
+import { Icon, ICON_CATEGORIES, ICON_NAMES, LUCIDE_NAMES } from '../icons';
 import { DieFace } from '../bits';
 
 /** Issues whose path is `path` or inside it. */
@@ -121,27 +121,44 @@ export function ColorPick({ value, onChange }: { value: string; onChange: (v: st
 
 export function IconPick({ value, onChange, color }: { value: string; onChange: (v: string) => void; color?: string }) {
   const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const query = q.trim().toLowerCase();
+  const choose = (n: string) => {
+    onChange(n);
+    setOpen(false);
+    setQ('');
+  };
+  const btn = (n: string) => (
+    <button type="button" key={n} title={n.replace(/^lucide:/, '')} className={n === value ? 'on' : ''} onClick={() => choose(n)}>
+      <Icon name={n} size={18} />
+    </button>
+  );
+  const hits = query ? [...ICON_NAMES, ...LUCIDE_NAMES].filter((n) => n.replace(/^lucide:/, '').includes(query)).slice(0, 120) : [];
   return (
     <span className="ws-iconpick">
       <button type="button" className="ws-input icon-btn" onClick={() => setOpen((o) => !o)} style={{ color }}>
-        <Icon name={value} size={18} /> <span>{value}</span>
+        <Icon name={value} size={18} /> <span>{value.replace(/^lucide:/, '')}</span>
       </button>
       {open && (
         <span className="ws-icongrid panel">
-          {ICON_NAMES.map((n) => (
-            <button
-              type="button"
-              key={n}
-              title={n}
-              className={n === value ? 'on' : ''}
-              onClick={() => {
-                onChange(n);
-                setOpen(false);
-              }}
-            >
-              <Icon name={n} size={18} />
-            </button>
-          ))}
+          <input
+            autoFocus
+            className="ws-input ws-icon-search"
+            placeholder={`Search ${ICON_NAMES.length + LUCIDE_NAMES.length} icons (sword, fish, moon…)`}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
+          />
+          {query ? (
+            hits.length ? hits.map(btn) : <span className="ws-icon-cat">No icons match.</span>
+          ) : (
+            ICON_CATEGORIES.map((c) => [
+              <span key={`h-${c.name}`} className="ws-icon-cat">
+                {c.name}
+              </span>,
+              ...c.icons.map(btn),
+            ])
+          )}
         </span>
       )}
     </span>
@@ -277,6 +294,9 @@ export function FaceEditor({
   issues,
   code = [],
   targets,
+  counter = false,
+  onCopy,
+  dieFaces,
 }: {
   face: Face;
   onChange: (f: Face) => void;
@@ -285,7 +305,14 @@ export function FaceEditor({
   issues: Issue[];
   code?: Issue[];
   targets: { id: EffectTarget; name: string }[];
+  /** Counter-die step: no snag, no placement; the effect fires when the counter reaches this value. */
+  counter?: boolean;
+  /** Copy this face onto other faces of the same die (indexes). */
+  onCopy?: (to: number[]) => void;
+  /** All six faces of the die, so "Copy to…" can pre-tick the other effect faces. */
+  dieFaces?: Face[];
 }) {
+  const [copying, setCopying] = useState<number[] | null>(null);
   const kind = face.kind === 'snag' ? 'snag' : face.kind === 'blank' ? 'blank' : 'effect';
   const setEffect = (effect: EffectSpec) => {
     if (face.kind !== 'skill') return;
@@ -302,16 +329,23 @@ export function FaceEditor({
   return (
     <div className={`ws-face ${issues.length ? 'has-error' : ''}`}>
       <span className="ws-face-n">{index + 1}</span>
-      <DieFace face={face} color={color} size={34} />
+      {counter ? <span className="ws-counter-step">{index + 1}</span> : <DieFace face={face} color={color} size={34} />}
       <div className="ws-face-body">
         <div className="ws-row">
           <Segmented
             value={kind}
-            options={[
-              { id: 'effect', name: 'Effect' },
-              { id: 'snag', name: 'Snag' },
-              { id: 'blank', name: 'Blank' },
-            ]}
+            options={
+              counter
+                ? [
+                    { id: 'effect', name: 'Effect' },
+                    { id: 'blank', name: 'Nothing' },
+                  ]
+                : [
+                    { id: 'effect', name: 'Effect' },
+                    { id: 'snag', name: 'Snag' },
+                    { id: 'blank', name: 'Blank' },
+                  ]
+            }
             onChange={(k) => {
               if (k === 'snag') onChange({ kind: 'snag' });
               else if (k === 'blank') onChange({ kind: 'blank' });
@@ -321,7 +355,7 @@ export function FaceEditor({
               }
             }}
           />
-          {face.kind === 'skill' && (
+          {face.kind === 'skill' && !counter && (
             <>
               <span className="muted">placement</span>
               <Select<PlacementCode>
@@ -344,6 +378,41 @@ export function FaceEditor({
               <IconPick value={face.icon} onChange={(icon) => onChange({ ...face, icon })} />
             </div>
           </>
+        )}
+        {onCopy && (
+          <div className="ws-row ws-copy">
+            {copying === null ? (
+              <button type="button" className="btn ghost small" onClick={() => setCopying([0, 1, 2, 3, 4, 5].filter((i) => i !== index && (dieFaces?.[i]?.kind ?? 'skill') === 'skill'))}>
+                <Icon name="copy" size={13} /> Copy to…
+              </button>
+            ) : (
+              <>
+                <span className="muted small">Copy face {index + 1} onto</span>
+                {[0, 1, 2, 3, 4, 5]
+                  .filter((i) => i !== index)
+                  .map((i) => (
+                    <label key={i} className="ws-check">
+                      <input type="checkbox" checked={copying.includes(i)} onChange={(e) => setCopying(e.target.checked ? [...copying, i] : copying.filter((x) => x !== i))} />
+                      {i + 1}
+                    </label>
+                  ))}
+                <button
+                  type="button"
+                  className="btn small"
+                  disabled={!copying.length}
+                  onClick={() => {
+                    onCopy(copying);
+                    setCopying(null);
+                  }}
+                >
+                  Copy
+                </button>
+                <button type="button" className="btn ghost small" onClick={() => setCopying(null)}>
+                  Cancel
+                </button>
+              </>
+            )}
+          </div>
         )}
         <Problems issues={issues} />
         <Problems issues={code} kind="code" />

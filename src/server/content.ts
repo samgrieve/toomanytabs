@@ -3,6 +3,7 @@ import type { EncounterDef, FoeDef, HeroDef, LootDef } from '../content/schema';
 import { BUILTIN_IDS, setCustomContent, type CustomContent } from '../content';
 import { CONTENT_KINDS, normalizeHero, upgradeHero, validate, type ContentKind, type ContentStatus, type Report } from '../content/validate';
 import { contentHash } from '../engine/rng';
+import { hasArt } from './art';
 
 export type ContentData = HeroDef | FoeDef | EncounterDef | LootDef;
 
@@ -103,6 +104,8 @@ export class ContentStore {
     let data = input as ContentData;
     let report = validate(kind, data);
     if (report.errors.length) throw new ContentError(`It has ${report.errors.length} problem(s) to fix first.`, report);
+    const art = (data as { art?: string }).art;
+    if (art && !hasArt(this.db, art)) throw new ContentError('Its token image isn’t on this server. Upload the image again.');
     if (kind === 'hero') {
       data = normalizeHero(data as HeroDef);
       report = validate(kind, data);

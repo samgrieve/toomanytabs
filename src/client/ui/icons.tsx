@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { icons as LUCIDE_ICONS } from 'lucide';
 
 /** Hand-drawn 24×24 icon set, original to this project. Stroke uses currentColor. */
 const P: Record<string, string> = {
@@ -56,8 +57,33 @@ const P: Record<string, string> = {
 
 export type IconName = keyof typeof P | string;
 
-/** Every icon id, for pickers. */
+/** Every icon id from this project's own set. */
 export const ICON_NAMES = Object.keys(P);
+
+// Lucide (ISC licence, https://lucide.dev): ids are stored as "lucide:<kebab-name>".
+type LucideNode = [string, Record<string, string | number>][];
+const kebab = (k: string) =>
+  k
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .replace(/([A-Z])([A-Z][a-z])/g, '$1-$2')
+    .toLowerCase();
+const LUCIDE: Record<string, LucideNode> = Object.fromEntries(
+  Object.entries(LUCIDE_ICONS as unknown as Record<string, LucideNode>).map(([k, v]) => [`lucide:${kebab(k)}`, v]),
+);
+/** Every Lucide icon id, for the emblem picker's search. */
+export const LUCIDE_NAMES = Object.keys(LUCIDE).sort();
+
+const pick = (names: string) => names.split(' ').map((n) => `lucide:${n}`).filter((n) => LUCIDE[n]);
+/** Hand-picked groups for the emblem picker. */
+export const ICON_CATEGORIES: { name: string; icons: string[] }[] = [
+  { name: 'Too Many Tabs', icons: ICON_NAMES },
+  { name: 'Weapons and armour', icons: pick('sword swords axe hammer shield shield-half shield-plus bomb crosshair target pickaxe slice') },
+  { name: 'Magic and elements', icons: pick('wand wand-sparkles sparkles flame zap snowflake droplet droplets wind tornado cloud-lightning sun moon star stars eye ghost orbit atom biohazard radiation') },
+  { name: 'Creatures', icons: pick('bug bird cat dog fish rabbit rat snail squirrel turtle worm bone paw-print feather egg skull') },
+  { name: 'Nature', icons: pick('leaf tree-pine tree-deciduous trees flower sprout mountain mountain-snow shell gem diamond clover cherry') },
+  { name: 'Tools and things', icons: pick('crown key lock anchor compass map scroll book book-open pen-tool shovel wrench drill flask-conical flask-round test-tube lamp flashlight hourglass clock bell music guitar drum dices puzzle cog magnet ship sailboat rocket castle tent landmark') },
+  { name: 'Body and spirit', icons: pick('heart heart-pulse brain hand hand-metal footprints smile angry frown') },
+];
 
 export function Icon({
   name,
@@ -74,6 +100,7 @@ export function Icon({
   style?: CSSProperties;
   title?: string;
 }) {
+  const lucide = LUCIDE[name];
   const d = P[name] ?? P.dice;
   return (
     <svg
@@ -91,7 +118,7 @@ export function Icon({
       role={title ? 'img' : undefined}
     >
       {title && <title>{title}</title>}
-      <path d={d} />
+      {lucide ? lucide.map(([tag, attrs], i) => { const T = tag as 'path'; return <T key={i} {...(attrs as object)} />; }) : <path d={d} />}
     </svg>
   );
 }
