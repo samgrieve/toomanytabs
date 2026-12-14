@@ -20,12 +20,27 @@ export type EffectTarget =
   | 'all-foes'
   | 'adjacent-foes';
 
+/** How long a stat change lasts: until the end of the target's turn, the round, the battle, or the whole adventure. */
+export type ModDuration = 'turn' | 'round' | 'battle' | 'adventure';
+
 export type EffectSpec =
   | { op: 'damage'; amount: number; target: EffectTarget; pierce?: boolean }
   | { op: 'heal'; amount: number; target: EffectTarget }
   /** Temporary extra HP on top of Health. Lost at the end of battle or on KO. */
   | { op: 'buff'; amount: number; target: EffectTarget }
   | { op: 'snag'; amount: number }
+  /** Bring a knocked-out hero back with this much Health. Their player picks where they stand. */
+  | { op: 'revive'; amount: number; target: EffectTarget }
+  /** Multiply the amounts on the listed skill dice rolled together with this one. */
+  | { op: 'multiply'; factor: number; skills: string[] }
+  /** Re-roll the listed skill dice from the same roll, up to `times` re-rolls in all. */
+  | { op: 'reroll'; times: number; skills: string[] }
+  /** Draw loot cards into the hero's pack. Only in an adventure. */
+  | { op: 'loot'; amount: number; rare?: boolean }
+  /** Raise (or lower, if negative) a hero's stat for a while. */
+  | { op: 'modify'; stat: StatKey; amount: number; target: EffectTarget; duration: ModDuration }
+  /** Heal at the start of the target's turn, for `turns` turns (or the rest of the battle if unset). */
+  | { op: 'regen'; amount: number; target: EffectTarget; turns?: number }
   | { op: 'status'; status: string; stacks: number; target: EffectTarget }
   | { op: 'none' }
   | { op: 'hook'; id: string; params?: Record<string, number | string | boolean> }
@@ -44,7 +59,8 @@ export type PlacementCode = 'A' | 'AA' | 'BP' | 'I' | 'L';
 export type Face =
   | { kind: 'atk'; value: number }
   | { kind: 'def'; value: number }
-  | { kind: 'snag' }
+  /** `count` = how many snags the face is worth (default 1). */
+  | { kind: 'snag'; count?: number }
   | { kind: 'blank' }
   | { kind: 'ini'; value: number }
   | {
@@ -72,7 +88,7 @@ export interface DieDef {
 }
 
 /** Moments in a battle that can set off an innate ability or move a counter die. */
-export type Trigger = 'battle-start' | 'turn-start' | 'snag-banked' | 'meter-full' | 'foe-ko' | 'damaged' | 'round-end';
+export type Trigger = 'awakened' | 'battle-start' | 'turn-start' | 'snag-banked' | 'meter-full' | 'foe-ko' | 'damaged' | 'round-end';
 
 export interface TriggeredAbility {
   id: string;
@@ -105,6 +121,8 @@ export interface SkillNodeDef {
   /** Profession / branch name for colouring. */
   branch: string;
   die: DieDef;
+  /** Once rolled, the die's face must be used: it can't be kept for later, and applies itself at the end of the turn if you don't. */
+  mandatory?: boolean;
   /** Set when the skill's die is a counter die (die.kind "counter"). */
   counter?: CounterDef;
 }

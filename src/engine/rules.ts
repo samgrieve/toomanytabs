@@ -1,4 +1,4 @@
-import type { EffectSpec, EffectTarget, Face, Trigger, TriggeredAbility } from '../content/schema';
+import type { EffectSpec, EffectTarget, Face, StatKey, Trigger, TriggeredAbility } from '../content/schema';
 import { hero as heroDef, foe as foeDef, die as dieDef, initiativeDieId, withDefs } from '../content';
 import { ATTACK_DIE, DEFENSE_DIE, dieExpectation, faceValue, rollDie } from './dice';
 import { COLS, ROW, boardUnits, distances, isAdjacent, key, samePos, shortestPath, strikeCells, unitAt } from './grid';
@@ -28,7 +28,7 @@ import {
   unitName,
 } from './helpers';
 import { Rng } from './rng';
-import { afterBattle, isDayAction, reduceDay } from './day';
+import { MAX_LOOT, afterBattle, drawLoot, isDayAction, reduceDay } from './day';
 import {
   SYSTEM,
   type Action,
@@ -38,8 +38,11 @@ import {
   type FoeUnit,
   type GameEvent,
   type GameState,
+  type HeroTurn,
   type HeroUnit,
+  type PendingChoice,
   type Pos,
+  type StatMod,
   type Unit,
   type UnitId,
 } from './types';
@@ -80,6 +83,7 @@ export function emit(ctx: Ctx, type: string, data: Record<string, unknown>, acto
 const ROLL_REASON: Partial<Record<Action['type'], string>> = {
   'begin-battle': 'initiative was rolled',
   roll: 'dice were rolled',
+  reroll: 'a die was re-rolled',
   'foe-roll': 'a foe rolled its dice',
 };
 
@@ -92,6 +96,8 @@ function applyInner(state: GameState, action: Action, actor: Actor, now: number)
   const rng = new Rng(s.rng);
   const ctx: Ctx = { s, rng, events: [], now, actorPlayerId: actor.playerId === SYSTEM ? null : actor.playerId, revealed: null };
   if (s.result) fail('This game is over.');
+  if (s.pending?.length && action.type !== 'choose' && action.type !== 'takeover' && !action.type.startsWith('tweak-'))
+    fail(`Waiting for ${unitName(s, s.pending[0].chooser)}'s player to choose ${s.pending[0].kind === 'place' ? 'where they come back' : 'a hero'}.`);
   authorize(s, action, actor);
   reduce(ctx, action, actor);
   s.rng = rng.state;
@@ -114,6 +120,7 @@ export function nextAutoAction(s: GameState): Action | null {
 function nextAutoInner(s: GameState): Action | null {
   const b = s.battle;
   if (!b || b.phase !== 'fight' || b.result || s.result) return null;
+  if (s.pending?.length) return null;
   if (b.roundEndPending) return { type: 'end-round' };
   const id = b.order[b.turnIndex];
   const u = id ? s.units[id] : undefined;
@@ -137,6 +144,12 @@ function authorize(s: GameState, action: Action, actor: Actor) {
   if (isSystem) fail('System cannot take player actions.');
   const seated = s.seats.some((x) => x.playerId === actor.playerId);
   if (!seated) fail('You are not seated in this game.');
+  if (action.type === 'choose') {
+    const p = s.pending?.[0];
+    if (!p) fail('There is nothing to choose.');
+    if (seatOf(s, p.chooser) !== actor.playerId) fail(`${unitName(s, p.chooser)}'s player makes this choice.`);
+    return;
+  }
   if (isDayAction(action)) {
     if ('unitId' in action && seatOf(s, action.unitId) !== actor.playerId)
       fail(`${unitName(s, action.unitId)} is controlled by another player.`);
@@ -300,25 +313,66 @@ function reduce(ctx: Ctx, action: Action, actor: Actor) {
       const r = t.rolled?.[action.rolledIndex];
       if (!r || r.status !== 'pending') fail('That die has already been resolved.');
       if (r.ref.kind !== 'skill') fail('Only skill dice are used this way.');
-      const skillId = r.ref.skillId;
-      if (r.face.kind === 'snag') {
-        if (!bankSnag(ctx, h)) fail('Your fallback meter is full.');
-        r.status = 'banked';
-      } else if (r.face.kind === 'skill') {
-        emit(ctx, 'skill_used', { skillId, dieId: r.dieId, faceIndex: r.faceIndex, label: r.face.label }, h.id);
-        applyEffect(ctx, r.face.effect, h, action.targetId ?? null, r.face.label);
-        r.status = 'used';
-      } else fail('Nothing to use on that face.');
-      h.skills[skillId].spent = true;
+      useRolledFace(ctx, h, t, action.rolledIndex, action.targetId ?? null, false);
       checkBattleEnd(ctx);
       return;
     }
 
     case 'keep-face': {
-      const { t } = heroTurn(ctx, action.unitId);
+      const { h, t } = heroTurn(ctx, action.unitId);
       const r = t.rolled?.[action.rolledIndex];
       if (!r || r.status !== 'pending' || r.ref.kind !== 'skill') fail('Nothing to keep.');
+      const node = skillNode(h, r.ref.skillId);
+      if (node?.mandatory) fail(`${node.name} must be used once rolled.`);
       r.status = 'kept';
+      return;
+    }
+
+    case 'reroll': {
+      const { h, t } = heroTurn(ctx, action.unitId);
+      const r = t.rolled?.[action.rolledIndex];
+      if (!r || r.ref.kind !== 'skill') fail('Only skill dice can be re-rolled this way.');
+      if (!(r.status === 'pending' || (r.status === 'wasted' && r.face.kind === 'blank'))) fail('That die has already been resolved.');
+      const skillId = r.ref.skillId;
+      const pool = t.rerolls?.find((p) => p.left > 0 && p.skills.includes(skillId));
+      if (!pool) fail(`No re-rolls left for ${skillNode(h, skillId)?.name ?? 'that die'}.`);
+      pool.left--;
+      const res = rollDie(ctx.rng, refDie(h, r.ref));
+      r.faceIndex = res.faceIndex;
+      r.face = res.face;
+      r.status = res.face.kind === 'blank' ? 'wasted' : 'pending';
+      emit(ctx, 'dice_rolled', { purpose: 'reroll', rollId: t.rollId, source: pool.label, dice: [diceRecord(r.dieId, r.faceIndex, r.face)] }, h.id);
+      return;
+    }
+
+    case 'use-locked': {
+      const { h } = heroTurn(ctx, action.unitId);
+      const lf = h.locked?.[action.index];
+      if (!lf) fail('Nothing in that Locked slot.');
+      h.locked!.splice(action.index, 1);
+      emit(ctx, 'locked_used', { skillId: lf.skillId, label: lf.label }, h.id);
+      applyEffect(ctx, lf.effect, h, action.targetId ?? null, lf.label);
+      checkBattleEnd(ctx);
+      return;
+    }
+
+    case 'choose': {
+      const p = s.pending![0];
+      if (p.kind === 'target') {
+        if (!action.targetId || !p.options.includes(action.targetId)) fail('Pick one of the heroes offered.');
+        s.pending!.shift();
+        const src = getHero(s, p.sourceId);
+        tryEffect(ctx, p.effect, src, p.label, action.targetId);
+      } else {
+        const h = getHero(s, p.chooser);
+        const to = action.to;
+        if (!to || !placeOptions(s, h).some((o) => samePos(o, to))) fail('Pick one of the free spaces offered.');
+        s.pending!.shift();
+        h.pos = { ...to };
+        emit(ctx, 'hero_returned', { heroId: h.id, to: h.pos }, h.id);
+      }
+      if (s.pending && !s.pending.length) delete s.pending;
+      checkBattleEnd(ctx);
       return;
     }
 
@@ -332,6 +386,8 @@ function reduce(ctx: Ctx, action: Action, actor: Actor) {
         h.innateUp = true;
         t.fallbackUsed = true;
         emit(ctx, 'innate_awakened', { cost: AWAKEN_COST }, h.id);
+        fireTriggers(ctx, h, 'awakened');
+        checkBattleEnd(ctx);
         return;
       }
       const sk = heroDef(h.defId).fallback.find((x) => x.id === action.skillId);
@@ -369,6 +425,23 @@ function reduce(ctx: Ctx, action: Action, actor: Actor) {
 
     case 'end-turn': {
       const { h, t } = heroTurn(ctx, action.unitId);
+      // Dice that must be used apply themselves now if the player didn't use them.
+      (t.rolled ?? []).forEach((r, i) => {
+        if (r.status !== 'pending' || r.ref.kind !== 'skill' || !skillNode(h, r.ref.skillId)?.mandatory) return;
+        try {
+          useRolledFace(ctx, h, t, i, null, true);
+        } catch (err) {
+          if (!(err instanceof RuleError)) throw err;
+          emit(ctx, 'effect_fizzled', { label: r.face.kind === 'skill' ? r.face.label : 'Snag', reason: err.message }, h.id);
+          r.status = 'used';
+          h.skills[r.ref.skillId].spent = true;
+        }
+      });
+      if (h.ko || s.battle?.heroTurn !== t) {
+        checkBattleEnd(ctx);
+        return;
+      }
+      expireMods(ctx, h, (m) => m.duration === 'turn');
       let wasted = 0;
       for (const r of t.rolled ?? []) {
         if (r.status !== 'pending') continue;
@@ -493,6 +566,93 @@ function diceRecord(dieId: string, faceIndex: number, face: Face) {
   };
 }
 
+function skillNode(h: HeroUnit, skillId: string) {
+  return heroDef(h.defId).skills.find((x) => x.id === skillId);
+}
+
+/** Use one rolled skill-die face. `auto`: applied by the engine (a must-use die at the end of the turn). */
+function useRolledFace(ctx: Ctx, h: HeroUnit, t: HeroTurn, index: number, chosen: UnitId | null, auto: boolean) {
+  const r = t.rolled![index];
+  if (r.ref.kind !== 'skill') fail('Only skill dice are used this way.');
+  const skillId = r.ref.skillId;
+  const k = r.mult ?? 1;
+  if (r.face.kind === 'snag') {
+    const n = (r.face.count ?? 1) * k;
+    let banked = 0;
+    for (let i = 0; i < n; i++) if (bankSnag(ctx, h)) banked++;
+    if (!banked) fail('Your fallback meter is full.');
+    r.status = 'banked';
+  } else if (r.face.kind === 'skill') {
+    const face = r.face;
+    const effect = scaleEffect(face.effect, k);
+    emit(ctx, 'skill_used', { skillId, dieId: r.dieId, faceIndex: r.faceIndex, label: face.label, mult: k }, h.id);
+    r.status = 'used';
+    if (face.code === 'L') {
+      h.locked = [...(h.locked ?? []), { skillId, label: face.label, icon: face.icon, effect, text: face.text }];
+      r.status = 'slotted';
+      emit(ctx, 'face_locked', { skillId, label: face.label }, h.id);
+    } else if (effect.op === 'multiply') {
+      const hits = t.rolled!.filter(
+        (x, j) => j !== index && x.status === 'pending' && x.ref.kind === 'skill' && effect.skills.includes(x.ref.skillId),
+      );
+      if (!hits.length) fail(`${face.label}: none of the dice it multiplies were rolled with it (or they're already used).`);
+      for (const x of hits) x.mult = (x.mult ?? 1) * effect.factor;
+      emit(ctx, 'dice_multiplied', { factor: effect.factor, count: hits.length, label: face.label }, h.id);
+    } else if (effect.op === 'reroll') {
+      const can = t.rolled!.some(
+        (x, j) =>
+          j !== index &&
+          x.ref.kind === 'skill' &&
+          effect.skills.includes(x.ref.skillId) &&
+          (x.status === 'pending' || (x.status === 'wasted' && x.face.kind === 'blank')),
+      );
+      if (!can) fail(`${face.label}: none of the dice it re-rolls were rolled with it (or they're already used).`);
+      t.rerolls = [...(t.rerolls ?? []), { skills: effect.skills, left: effect.times, label: face.label }];
+      emit(ctx, 'rerolls_gained', { times: effect.times, label: face.label }, h.id);
+    } else if (auto) tryEffect(ctx, effect, h, face.label);
+    else applyEffect(ctx, effect, h, chosen, face.label);
+  } else fail('Nothing to use on that face.');
+  h.skills[skillId].spent = true;
+}
+
+/** A multiplied die's effect: every amount on it times `k`. */
+export function scaleEffect(e: EffectSpec, k: number): EffectSpec {
+  if (k === 1) return e;
+  switch (e.op) {
+    case 'damage':
+    case 'heal':
+    case 'buff':
+    case 'snag':
+    case 'revive':
+    case 'loot':
+    case 'modify':
+    case 'regen':
+      return { ...e, amount: e.amount * k };
+    case 'status':
+      return { ...e, stacks: e.stacks * k };
+    case 'reroll':
+      return { ...e, times: e.times * k };
+    default:
+      return e;
+  }
+}
+
+/** Free spaces a revived hero can come back to: their own row first (front for melee, back for ranged). */
+export function placeOptions(s: GameState, h: HeroUnit): Pos[] {
+  const rows = h.form === 'melee' ? [ROW.heroFront, ROW.heroBack] : [ROW.heroBack, ROW.heroFront];
+  for (const row of rows) {
+    const free: Pos[] = [];
+    for (let col = 0; col < COLS; col++) if (!unitAtState(s, { col, row })) free.push({ col, row });
+    if (free.length) return free;
+  }
+  return [];
+}
+
+function queueChoice(ctx: Ctx, p: PendingChoice) {
+  ctx.s.pending = [...(ctx.s.pending ?? []), p];
+  emit(ctx, 'choice_pending', { kind: p.kind, chooser: p.chooser, label: p.kind === 'target' ? p.label : null }, null);
+}
+
 function bankSnag(ctx: Ctx, h: HeroUnit): boolean {
   if (h.snags >= FALLBACK_MAX) return false;
   h.snags++;
@@ -553,10 +713,18 @@ function fireTriggers(ctx: Ctx, h: HeroUnit, trigger: Trigger) {
   }
 }
 
-/** Effects set off automatically quietly do nothing if they have no valid target. */
-function tryEffect(ctx: Ctx, e: EffectSpec, h: HeroUnit, label: string) {
+/**
+ * Effects set off automatically quietly do nothing if they have no valid target.
+ * One aimed at "any hero" asks the hero's player to pick, when there's a choice.
+ */
+function tryEffect(ctx: Ctx, e: EffectSpec, h: HeroUnit, label: string, chosen: UnitId | null = null) {
   try {
-    applyEffect(ctx, e, h, null, label);
+    if (!chosen && e.op !== 'revive' && 'target' in e && e.target === 'any-hero') {
+      const options = boardHeroes(ctx.s).map((x) => x.id);
+      if (options.length > 1) return queueChoice(ctx, { kind: 'target', chooser: h.id, sourceId: h.id, label, effect: e, options });
+      chosen = options[0] ?? null;
+    }
+    applyEffect(ctx, e, h, chosen, label);
   } catch (err) {
     if (!(err instanceof RuleError)) throw err;
     emit(ctx, 'effect_fizzled', { label, reason: err.message }, h.id);
@@ -624,6 +792,46 @@ function applyEffect(ctx: Ctx, e: EffectSpec, src: HeroUnit, chosen: UnitId | nu
       }
       return;
     }
+    case 'revive': {
+      const b = s.battle;
+      if (!b || b.phase !== 'fight') fail(`${label}: heroes are revived during a battle.`);
+      const downed = s.party.map((id) => s.units[id] as HeroUnit).filter((h) => h.ko);
+      if (!downed.length) fail(`${label}: no hero is knocked out.`);
+      if (e.target === 'all-heroes') for (const h of downed) reviveHero(ctx, src, h, e.amount, label);
+      else if (chosen) {
+        const h = getHero(s, chosen);
+        if (!h.ko) fail(`${h.name} isn't knocked out.`);
+        reviveHero(ctx, src, h, e.amount, label);
+      } else if (downed.length === 1) reviveHero(ctx, src, downed[0], e.amount, label);
+      else queueChoice(ctx, { kind: 'target', chooser: src.id, sourceId: src.id, label, effect: e, options: downed.map((h) => h.id) });
+      return;
+    }
+    case 'modify':
+    case 'regen': {
+      if (e.target !== 'self' && e.target !== 'any-hero' && e.target !== 'all-heroes') fail(`${label}: this only goes to heroes.`);
+      const targets = resolveTargets(ctx, e.target, src, chosen);
+      if (targets.length === 0) fail(`${label}: no hero to affect.`);
+      for (const id of targets) {
+        const h = getHero(s, id);
+        if (e.op === 'modify') addMod(ctx, src, h, { stat: e.stat, amount: e.amount, duration: e.duration, label });
+        else {
+          h.regen = [...(h.regen ?? []), { amount: e.amount, turns: e.turns, label }];
+          emit(ctx, 'regen_gained', { targetId: h.id, amount: e.amount, turns: e.turns ?? null, label }, src.id);
+        }
+      }
+      return;
+    }
+    case 'loot': {
+      if (!s.adventure) fail(`${label}: loot is only drawn during an adventure.`);
+      const ids = drawLoot(ctx, e.amount, !!e.rare);
+      if (!ids.length) fail(`${label}: the loot deck is empty.`);
+      src.loot.push(...ids);
+      emit(ctx, 'loot_drawn', { lootIds: ids, rare: !!e.rare, carried: src.loot.length, over: src.loot.length > MAX_LOOT }, src.id);
+      return;
+    }
+    case 'multiply':
+    case 'reroll':
+      fail(`${label} only works on a die rolled with the dice it affects.`);
     case 'none':
       return;
     case 'hook':
@@ -726,6 +934,41 @@ export function dealDamage(ctx: Ctx, sourceId: UnitId | null, targetId: UnitId, 
   if (u.side === 'foe' && u.defeated && src?.side === 'hero' && !src.ko) fireTriggers(ctx, src, 'foe-ko');
 }
 
+function reviveHero(ctx: Ctx, src: HeroUnit, h: HeroUnit, amount: number, label: string) {
+  const s = ctx.s;
+  const b = s.battle!;
+  h.ko = false;
+  h.hp = Math.min(maxHp(h), Math.max(1, amount));
+  h.pos = null;
+  b.joining = [...(b.joining ?? []).filter((id) => id !== h.id), h.id];
+  emit(ctx, 'revived', { targetId: h.id, targetPlayerId: seatOf(s, h.id), hp: h.hp, label }, src.id);
+  const options = placeOptions(s, h);
+  if (options.length === 1) {
+    h.pos = { ...options[0] };
+    emit(ctx, 'hero_returned', { heroId: h.id, to: h.pos }, h.id);
+  } else if (options.length) queueChoice(ctx, { kind: 'place', chooser: h.id, options });
+}
+
+const STAT_NAMES: Record<StatKey, string> = { hp: 'Health', dex: 'Dexterity', atk: 'Attack', def: 'Defense' };
+
+function addMod(ctx: Ctx, src: HeroUnit, h: HeroUnit, m: StatMod) {
+  if (h.ko || !m.amount) return;
+  h.mods = [...(h.mods ?? []), m];
+  if (m.stat === 'hp') h.hp = m.amount > 0 ? h.hp + m.amount : Math.max(1, Math.min(h.hp, maxHp(h)));
+  emit(ctx, 'stat_modified', { targetId: h.id, stat: m.stat, statName: STAT_NAMES[m.stat], amount: m.amount, duration: m.duration, label: m.label }, src.id);
+}
+
+/** Remove stat changes that have run out. Health above the new maximum is lost (never below 1). */
+function expireMods(ctx: Ctx, h: HeroUnit, done: (m: StatMod) => boolean) {
+  if (!h.mods?.length) return;
+  const gone = h.mods.filter(done);
+  if (!gone.length) return;
+  h.mods = h.mods.filter((m) => !done(m));
+  if (!h.mods.length) delete h.mods;
+  if (!h.ko && gone.some((m) => m.stat === 'hp')) h.hp = Math.max(1, Math.min(h.hp, maxHp(h)));
+  for (const m of gone) emit(ctx, 'mod_expired', { targetId: h.id, stat: m.stat, statName: STAT_NAMES[m.stat], amount: m.amount, label: m.label }, null);
+}
+
 function gainBuff(ctx: Ctx, sourceId: UnitId, targetId: UnitId, amount: number, label: string) {
   const s = ctx.s;
   const h = getHero(s, targetId);
@@ -759,11 +1002,25 @@ function knockOut(ctx: Ctx, u: Unit, byId: UnitId | null) {
   const by = byId ? s.units[byId] : null;
   if (u.side === 'hero') {
     if (u.ko) return;
+    // A revive face in the Locked area saves its hero automatically.
+    const save = (u.locked ?? []).findIndex((l) => l.effect.op === 'revive');
+    if (save >= 0 && b?.phase === 'fight') {
+      const [lf] = u.locked!.splice(save, 1);
+      u.hp = Math.min(maxHp(u), Math.max(1, (lf.effect as { amount: number }).amount));
+      emit(ctx, 'locked_revive', { heroId: u.id, playerId: seatOf(s, u.id), hp: u.hp, label: lf.label, byId }, u.id);
+      return;
+    }
     u.ko = true;
     u.hp = 0;
     u.ready = [];
     u.buffHp = 0;
     u.snags = 0;
+    delete u.regen;
+    delete u.locked;
+    if (u.mods) {
+      u.mods = u.mods.filter((m) => m.duration === 'adventure');
+      if (!u.mods.length) delete u.mods;
+    }
     emit(ctx, 'ko', { heroId: u.id, heroDefId: u.defId, playerId: seatOf(s, u.id), byId, byDefId: by?.defId ?? null }, null);
   } else {
     if (u.defeated) return;
@@ -825,6 +1082,7 @@ function checkBattleEnd(ctx: Ctx): boolean {
   b.roundEndPending = false;
   emit(ctx, 'battle_ended', { result, rounds: b.round, durationMs: ctx.now - b.startedAt, threat: b.threat }, null);
   // Clean up after battle: Ready dice cleared, skills refreshed, per-battle flags reset.
+  delete s.pending;
   for (const id of s.party) {
     const h = s.units[id] as HeroUnit;
     h.ready = [];
@@ -834,6 +1092,9 @@ function checkBattleEnd(ctx: Ctx): boolean {
       delete st.counter;
     }
     delete h.triggered;
+    delete h.regen;
+    delete h.locked;
+    expireMods(ctx, h, (m) => m.duration !== 'adventure');
   }
   if (s.adventure) afterBattle(ctx, result);
   else endGame(ctx, result === 'win' ? 'win' : 'loss', result === 'win' ? 'battle won' : 'party wiped');
@@ -973,7 +1234,17 @@ function startTurn(ctx: Ctx) {
     if (inReach.length === 1) b.heroTurn.targetId = inReach[0].id;
   }
   emit(ctx, 'turn_started', { unitId: u.id, side: u.side }, u.side === 'hero' ? u.id : null);
-  if (u.side === 'hero') fireTriggers(ctx, u, 'turn-start');
+  if (u.side === 'hero') {
+    if (u.regen?.length) {
+      for (const r of u.regen) {
+        heal(ctx, u.id, u.id, r.amount, 'regen');
+        if (r.turns !== undefined) r.turns--;
+      }
+      u.regen = u.regen.filter((r) => r.turns === undefined || r.turns > 0);
+      if (!u.regen.length) delete u.regen;
+    }
+    fireTriggers(ctx, u, 'turn-start');
+  }
 }
 
 function advanceTurn(ctx: Ctx) {
@@ -997,8 +1268,12 @@ function endRound(ctx: Ctx) {
   for (const id of s.party) {
     const h = s.units[id] as HeroUnit;
     if (!h.ko && h.pos) fireTriggers(ctx, h, 'round-end');
+    expireMods(ctx, h, (m) => m.duration === 'round');
   }
   if (checkBattleEnd(ctx)) return;
+  // Revived heroes join the turn order at the bottom.
+  for (const id of b.joining ?? []) if (isOnBoard(s.units[id]) && !b.order.includes(id)) b.order.push(id);
+  delete b.joining;
   while (boardFoes(s).length < MAX_BOARD_FOES && b.queue.length > 0) {
     const defId = b.queue.shift()!;
     if (!placeFoe(ctx, defId, 'refill')) {

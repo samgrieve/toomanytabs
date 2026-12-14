@@ -7,7 +7,7 @@
  *   saves as a Draft and stays out of rooms until the hook is coded.
  * - `notes` are reminders that don't affect play-readiness.
  */
-import type { EffectSpec, EffectTarget, EncounterDef, Face, FoeDef, HeroDef, LootDef, PlacementCode, RewardDef, SkillNodeDef, Trigger, TriggeredAbility } from './schema';
+import type { EffectSpec, EffectTarget, EncounterDef, Face, FoeDef, HeroDef, LootDef, ModDuration, PlacementCode, RewardDef, SkillNodeDef, StatKey, Trigger, TriggeredAbility } from './schema';
 import { BUILTIN_IDS } from './index';
 import { HOOKS } from './hooks';
 
@@ -49,10 +49,34 @@ export const HERO_TARGETS: { id: EffectTarget; name: string }[] = [
 /** Who a Buff HP effect can go to. */
 export const BUFF_TARGETS: { id: EffectTarget; name: string }[] = HERO_TARGETS.filter((t) => t.id === 'self' || t.id === 'any-hero' || t.id === 'all-heroes');
 
-/** Targets that need no choice, for effects that fire on their own (innates, counter dice). */
-export const AUTO_TARGETS: { id: EffectTarget; name: string }[] = HERO_TARGETS.filter((t) => t.id !== 'any-foe' && t.id !== 'any-hero');
+/** Targets for effects that fire on their own (innates, counter dice). "Any hero" asks the player to pick when it fires. */
+export const AUTO_TARGETS: { id: EffectTarget; name: string }[] = HERO_TARGETS.filter((t) => t.id !== 'any-foe');
+
+/** Who stat changes and healing over time can go to. */
+export const HERO_ONLY_TARGETS = BUFF_TARGETS;
+
+/** Who a revive can bring back. "Any hero" asks which knocked-out hero, if there is more than one. */
+export const REVIVE_TARGETS: { id: EffectTarget; name: string }[] = [
+  { id: 'any-hero', name: 'a knocked-out hero' },
+  { id: 'all-heroes', name: 'every knocked-out hero' },
+];
+
+export const STATS: { id: StatKey; name: string }[] = [
+  { id: 'hp', name: 'Health' },
+  { id: 'dex', name: 'Dexterity' },
+  { id: 'atk', name: 'Attack' },
+  { id: 'def', name: 'Defense' },
+];
+
+export const DURATIONS: { id: ModDuration; name: string }[] = [
+  { id: 'turn', name: 'until the end of their turn' },
+  { id: 'round', name: 'until the end of the round' },
+  { id: 'battle', name: 'for the rest of the battle' },
+  { id: 'adventure', name: 'for the rest of the adventure' },
+];
 
 export const TRIGGERS: { id: Trigger; name: string }[] = [
+  { id: 'awakened', name: 'As soon as you awaken it' },
   { id: 'battle-start', name: 'At the start of each battle' },
   { id: 'turn-start', name: 'At the start of your turn' },
   { id: 'snag-banked', name: 'When you bank a snag' },
@@ -109,9 +133,40 @@ class Collector {
   }
 }
 
-function checkEffect(c: Collector, path: string, e: EffectSpec | undefined, where: string, targets: EffectTarget[] | null) {
+/** `dice`: the hero's other skills, when the effect is on a rolled skill-die face (multiply and re-roll need them). */
+function checkEffect(c: Collector, path: string, e: EffectSpec | undefined, where: string, targets: EffectTarget[] | null, dice?: { skills: string[]; self: string }) {
   if (!e || typeof e !== 'object') return c.err(path, `${where}: choose an effect.`);
+  const heroOnly = (t: EffectTarget) => HERO_ONLY_TARGETS.some((x) => x.id === t);
   switch (e.op) {
+    case 'revive':
+      if (!isInt(e.amount, 1, 99)) c.err(path, `${where}: Health must be a whole number from 1.`);
+      if (!REVIVE_TARGETS.some((t) => t.id === e.target)) c.err(path, `${where}: pick who it revives.`);
+      return;
+    case 'multiply':
+    case 'reroll': {
+      const what = e.op === 'multiply' ? 'Multiply' : 'Re-roll';
+      if (!dice) return c.err(path, `${where}: ${what} only works on a rolled skill die face.`);
+      if (e.op === 'multiply' && !isInt(e.factor, 2, 10)) c.err(path, `${where}: multiply by 2 to 10.`);
+      if (e.op === 'reroll' && !isInt(e.times, 1, 10)) c.err(path, `${where}: re-roll 1 to 10 times.`);
+      if (!Array.isArray(e.skills) || !e.skills.length) c.err(path, `${where}: pick which skill dice it ${e.op === 'multiply' ? 'multiplies' : 're-rolls'}.`);
+      else if (e.skills.some((id) => id === dice.self)) c.err(path, `${where}: it can't affect its own die.`);
+      else if (e.skills.some((id) => !dice.skills.includes(id))) c.err(path, `${where}: one of the dice it affects no longer exists.`);
+      return;
+    }
+    case 'loot':
+      if (!isInt(e.amount, 1, 10)) c.err(path, `${where}: draw 1 to 10 loot cards.`);
+      return;
+    case 'modify':
+      if (!STATS.some((x) => x.id === e.stat)) c.err(path, `${where}: pick a stat.`);
+      if (!Number.isInteger(e.amount) || e.amount === 0 || Math.abs(e.amount) > 20) c.err(path, `${where}: change the stat by −20 to +20, not 0.`);
+      if (!heroOnly(e.target)) c.err(path, `${where}: stat changes go to yourself, any hero or every hero.`);
+      if (!DURATIONS.some((x) => x.id === e.duration)) c.err(path, `${where}: pick how long it lasts.`);
+      return;
+    case 'regen':
+      if (!isInt(e.amount, 1, 99)) c.err(path, `${where}: amount must be a whole number from 1.`);
+      if (!heroOnly(e.target)) c.err(path, `${where}: healing over time goes to yourself, any hero or every hero.`);
+      if (e.turns !== undefined && !isInt(e.turns, 1, 20)) c.err(path, `${where}: it lasts 1 to 20 turns, or the whole battle.`);
+      return;
     case 'damage':
     case 'heal':
       if (!isInt(e.amount, 1, 99)) c.err(path, `${where}: amount must be a whole number from 1.`);
@@ -144,18 +199,23 @@ function checkEffect(c: Collector, path: string, e: EffectSpec | undefined, wher
   }
 }
 
-function checkFace(c: Collector, path: string, f: Face | undefined, where: string, counter = false) {
+function checkFace(c: Collector, path: string, f: Face | undefined, where: string, counter = false, dice?: { skills: string[]; self: string }) {
   if (!f || typeof f !== 'object') return c.err(path, `${where}: missing.`);
   if (f.kind === 'blank') return;
-  if (f.kind === 'snag' && !counter) return;
+  if (f.kind === 'snag' && !counter) {
+    if (f.count !== undefined && !isInt(f.count, 1, 5)) c.err(path, `${where}: a snag face is worth 1 to 5 snags.`);
+    return;
+  }
   if (f.kind !== 'skill') return c.err(path, counter ? `${where}: a counter step is an effect or nothing.` : `${where}: a skill die face is an effect, a snag or a blank.`);
   if (blank(f.label)) c.err(path, `${where}: give it a short label for the die.`);
   else if (f.label.length > 6) c.err(path, `${where}: keep the label to 6 characters so it fits on the die.`);
-  checkEffect(c, path, f.effect, where, (counter ? AUTO_TARGETS : HERO_TARGETS).map((t) => t.id));
+  checkEffect(c, path, f.effect, where, (counter ? AUTO_TARGETS : HERO_TARGETS).map((t) => t.id), counter ? undefined : dice);
   if (counter) return;
   const code = f.code ?? 'I';
   if (!PLACEMENT_CODES.some((p) => p.code === code)) c.err(path, `${where}: unknown placement.`);
-  else if (code === 'AA' || code === 'BP' || code === 'L')
+  else if (code === 'L') {
+    if (f.effect?.op === 'multiply' || f.effect?.op === 'reroll') c.err(path, `${where}: multiply and re-roll faces are used straight away, not locked.`);
+  } else if (code === 'AA' || code === 'BP')
     c.code(path, `${where}: placement ${code} (${PLACEMENT_CODES.find((p) => p.code === code)!.text.toLowerCase()}) isn't coded.`);
   else if (code === 'A') c.code(path, `${where}: placement A (your Active slot) isn't coded.`);
 }
@@ -260,7 +320,12 @@ export function validateHero(h: HeroDef): Report {
     const faces = s.die?.faces;
     const isCounter = !!s.counter;
     if (!Array.isArray(faces) || faces.length !== 6) c.err(`${p}.die`, `${nm}: the die needs exactly six faces.`);
-    else faces.forEach((f, j) => checkFace(c, `${p}.die.faces.${j}`, f, isCounter ? `${nm}, value ${j + 1}` : `${nm}, face ${j + 1}`, isCounter));
+    else {
+      const dice = { skills: skills.map((x) => x.id), self: s.id };
+      faces.forEach((f, j) => checkFace(c, `${p}.die.faces.${j}`, f, isCounter ? `${nm}, value ${j + 1}` : `${nm}, face ${j + 1}`, isCounter, dice));
+    }
+    if (s.mandatory !== undefined && typeof s.mandatory !== 'boolean') c.err(p, `${nm}: bad "must be used" setting.`);
+    if (s.mandatory && isCounter) c.note(p, `${nm}: counter dice are never rolled, so "must be used" does nothing.`);
     if (s.counter) {
       const k = s.counter;
       if (!isInt(k.start, 1, 6)) c.err(`${p}.counter`, `${nm}: the counter starts at 1 to 6.`);

@@ -241,6 +241,8 @@ export function reduceDay(ctx: Ctx, action: DayAction) {
       if (a.step !== 'camp') fail('Finish the day first.');
       const waiting = s.party.filter((id) => !a.camp[id]?.done);
       if (waiting.length) fail(`Still at camp: ${waiting.map((id) => s.units[id].name).join(', ')}.`);
+      const heavy = s.party.map((id) => getHero(s, id)).find((h) => h.loot.length > MAX_LOOT);
+      if (heavy) fail(`${heavy.name} carries ${heavy.loot.length} loot. Discard down to ${MAX_LOOT} first.`);
       a.lootDiscard.push(...a.spoils);
       a.spoils = [];
       a.encounterDiscard.push(a.card);
@@ -341,7 +343,7 @@ function payRewards(ctx: Ctx) {
 }
 
 /** Draw up to `n` loot cards, reshuffling that deck's discards when it runs out. */
-function drawLoot(ctx: Ctx, n: number, rare: boolean): string[] {
+export function drawLoot(ctx: Ctx, n: number, rare: boolean): string[] {
   const a = ctx.s.adventure!;
   const key = rare ? 'rareLootDeck' : 'lootDeck';
   const out: string[] = [];

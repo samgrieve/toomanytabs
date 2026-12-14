@@ -45,6 +45,19 @@ function describeInner(s: GameState, a: Action): string {
     }
     case 'keep-face':
       return 'Keep a skill die';
+    case 'reroll': {
+      const r = s.battle?.heroTurn?.rolled?.[a.rolledIndex];
+      return `Re-roll ${r ? dieName(s, a.unitId, r.ref) : 'a die'}`;
+    }
+    case 'use-locked': {
+      const u = s.units[a.unitId];
+      const lf = u?.side === 'hero' ? u.locked?.[a.index] : undefined;
+      return `Use locked ${lf?.label ?? 'face'}${a.targetId ? ` on ${n(s, a.targetId)}` : ''}`;
+    }
+    case 'choose': {
+      if (a.to) return `Return to ${where(a.to)}`;
+      return `Choose ${n(s, a.targetId)}`;
+    }
     case 'fallback': {
       if (a.skillId === 'awaken') return 'Awaken innate';
       const u = s.units[a.unitId];
