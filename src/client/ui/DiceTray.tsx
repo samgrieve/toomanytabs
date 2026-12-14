@@ -218,7 +218,7 @@ function HeroDice({ h }: { h: HeroUnit }) {
                 .forEach(({ i }) => act({ type: 'slot-armor', unitId: h.id, rolledIndex: i }));
             }}
           >
-            <Icon name="def" /> Slot all armor
+            <Icon name="def" /> Slot all Defense dice
           </button>
         )}
       </div>

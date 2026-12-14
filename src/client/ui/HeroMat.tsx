@@ -1,5 +1,5 @@
 import { hero as heroDef } from '../../content';
-import { AWAKEN_COST, FALLBACK_MAX, READY_SLOTS, STOWED_SLOTS, defDiceAvailable, maxHp, sameDie, stat, type HeroUnit } from '../../engine';
+import { AWAKEN_COST, FALLBACK_MAX, READY_SLOTS, STOWED_SLOTS, buffHp, defDiceAvailable, maxHp, sameDie, stat, type HeroUnit } from '../../engine';
 import { useStore } from '../store';
 import { Emblem, HeroDieFaces, Pips } from './bits';
 import { Icon } from './icons';
@@ -102,7 +102,14 @@ export function HeroMat() {
                 <div key={k} className={`stat stat-${k}`}>
                   <Icon name={k} size={16} />
                   <div>
-                    <div className="stat-val mono">{big}</div>
+                    <div className="stat-val mono">
+                      {big}
+                      {k === 'hp' && buffHp(h) > 0 && (
+                        <Tip content={<><b>Buff HP</b>{buffHp(h)} temporary HP. Damage takes it after your Ready Defense dice and before Health. Lost at the end of battle.</>}>
+                          <span className="buff-badge">+{buffHp(h)}</span>
+                        </Tip>
+                      )}
+                    </div>
                     <div className="stat-lbl">
                       <Kw k={STAT_KW[k]}>{STAT_LABEL[k]}</Kw>
                     </div>
@@ -121,7 +128,7 @@ export function HeroMat() {
               {Array.from({ length: READY_SLOTS }, (_, i) => {
                 const chip = h.ready[i];
                 return (
-                  <Tip key={i} content={chip ? <><b>{chip.label ?? (chip.source === 'def-die' ? 'Defense die' : 'Ward')}</b>Soaks {chip.value} damage. {chip.source === 'def-die' ? 'Takes up one of your Defense dice while it sits here.' : ''}</> : 'Empty Ready slot'}>
+                  <Tip key={i} content={chip ? <><b>{chip.label ?? 'Defense die'}</b>Blocks {chip.value} damage. {chip.source === 'def-die' ? 'Takes up one of your Defense dice while it sits here.' : ''}</> : 'Empty Ready slot'}>
                     <span className={`slot ${chip ? `full src-${chip.source}` : ''}`}>
                       {chip && (
                         <>

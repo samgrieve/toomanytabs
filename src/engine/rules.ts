@@ -32,7 +32,6 @@ import {
   type Action,
   type Actor,
   type ApplyResult,
-  type ArmorChip,
   type DieRef,
   type FoeUnit,
   type GameEvent,
@@ -143,6 +142,7 @@ function authorize(s: GameState, action: Action, actor: Actor) {
     case 'tweak-snags':
     case 'tweak-move':
     case 'tweak-clear-armor':
+    case 'tweak-buff':
       return;
     default: {
       const unitId = (action as { unitId: UnitId }).unitId;
@@ -297,9 +297,6 @@ function reduce(ctx: Ctx, action: Action, actor: Actor) {
         r.status = 'banked';
       } else if (r.face.kind === 'skill') {
         emit(ctx, 'skill_used', { skillId, dieId: r.dieId, faceIndex: r.faceIndex, label: r.face.label }, h.id);
-        if (r.face.placement === 'ready' && r.face.effect.op === 'armor') {
-          if (h.ready.length >= READY_SLOTS) fail('Your Ready slots are full. Drop a die first.');
-        }
         applyEffect(ctx, r.face.effect, h, action.targetId ?? null, r.face.label);
         r.status = 'used';
       } else fail('Nothing to use on that face.');
@@ -416,6 +413,14 @@ function reduce(ctx: Ctx, action: Action, actor: Actor) {
       emit(ctx, 'tweak', { what: 'clear-armor', unitId: u.id }, null);
       return;
     }
+    case 'tweak-buff': {
+      const h = getHero(s, action.unitId);
+      if (h.ko) fail(`${h.name} is knocked out.`);
+      const before = h.buffHp ?? 0;
+      h.buffHp = Math.max(0, before + action.delta);
+      emit(ctx, 'tweak', { what: 'buff', unitId: h.id, before, after: h.buffHp }, null);
+      return;
+    }
 
     // ---- System steps ----
     case 'foe-begin':
@@ -500,11 +505,11 @@ function applyEffect(ctx: Ctx, e: EffectSpec, src: HeroUnit, chosen: UnitId | nu
       for (const id of targets) heal(ctx, src.id, id, e.amount, 'skill');
       return;
     }
-    case 'armor': {
-      if (src.ready.length >= READY_SLOTS) fail('Your Ready slots are full. Drop a die first.');
-      const chip: ArmorChip = { value: e.amount, source: 'skill', label };
-      src.ready.push(chip);
-      emit(ctx, 'armor_gained', { amount: e.amount, source: 'skill' }, src.id);
+    case 'buff': {
+      if (e.target !== 'self' && e.target !== 'any-hero' && e.target !== 'all-heroes') fail(`${label}: Buff HP only goes to heroes.`);
+      const targets = resolveTargets(ctx, e.target, src, chosen);
+      if (targets.length === 0) fail(`${label}: no hero to buff.`);
+      for (const id of targets) gainBuff(ctx, src.id, id, e.amount, label);
       return;
     }
     case 'snag': {
@@ -585,6 +590,13 @@ export function dealDamage(ctx: Ctx, sourceId: UnitId | null, targetId: UnitId, 
       if (c.value <= 0) chips.shift();
     }
   }
+  // Buff HP goes next, whatever the damage kind: pierce and attrition skip Defense dice, not Buff HP.
+  let buffAbsorbed = 0;
+  if (u.side === 'hero' && (u.buffHp ?? 0) > 0) {
+    buffAbsorbed = Math.min(u.buffHp, rest);
+    u.buffHp -= buffAbsorbed;
+    rest -= buffAbsorbed;
+  }
   const dealt = Math.min(rest, u.hp);
   u.hp -= dealt;
   const src = sourceId ? s.units[sourceId] : null;
@@ -602,6 +614,7 @@ export function dealDamage(ctx: Ctx, sourceId: UnitId | null, targetId: UnitId, 
       targetPlayerId: u.side === 'hero' ? seatOf(s, u.id) : null,
       amount,
       absorbed,
+      buffAbsorbed,
       dealt,
       overkill: Math.max(0, rest - dealt),
       kind,
@@ -609,6 +622,19 @@ export function dealDamage(ctx: Ctx, sourceId: UnitId | null, targetId: UnitId, 
     sourceId && src?.side === 'hero' ? sourceId : null,
   );
   if (u.hp <= 0) knockOut(ctx, u, sourceId);
+}
+
+function gainBuff(ctx: Ctx, sourceId: UnitId, targetId: UnitId, amount: number, label: string) {
+  const s = ctx.s;
+  const h = getHero(s, targetId);
+  if (h.ko || amount <= 0) return;
+  h.buffHp = (h.buffHp ?? 0) + amount;
+  emit(
+    ctx,
+    'buff_gained',
+    { targetId, targetPlayerId: seatOf(s, targetId), amount, total: h.buffHp, label },
+    s.units[sourceId]?.side === 'hero' ? sourceId : null,
+  );
 }
 
 function heal(ctx: Ctx, sourceId: UnitId, targetId: UnitId, amount: number, kind: string) {
@@ -634,6 +660,7 @@ function knockOut(ctx: Ctx, u: Unit, byId: UnitId | null) {
     u.ko = true;
     u.hp = 0;
     u.ready = [];
+    u.buffHp = 0;
     u.snags = 0;
     emit(ctx, 'ko', { heroId: u.id, heroDefId: u.defId, playerId: seatOf(s, u.id), byId, byDefId: by?.defId ?? null }, null);
   } else {
@@ -699,6 +726,7 @@ function checkBattleEnd(ctx: Ctx): boolean {
   for (const id of s.party) {
     const h = s.units[id] as HeroUnit;
     h.ready = [];
+    h.buffHp = 0;
     for (const st of Object.values(h.skills)) st.spent = false;
     delete h.statuses['kindle-used'];
   }
@@ -790,8 +818,8 @@ function beginBattle(ctx: Ctx) {
     const r = rollDie(ctx.rng, iniDie);
     emit(ctx, 'dice_rolled', { purpose: 'initiative', dice: [diceRecord(iniDie.id, r.faceIndex, r.face)] }, h.id);
     rolls.push({ id, ini: faceValue(r.face), side: 'hero', tie: i });
-    // Placeholder innate (Bramble, awakened): start with a 1-point bark ward.
-    if (h.defId === 'bramble' && h.innateUp && h.ready.length < READY_SLOTS) h.ready.push({ value: 1, source: 'skill', label: 'Deep Roots' });
+    // Placeholder innate (Bramble, awakened): start each battle with 1 Buff HP.
+    if (h.defId === 'bramble' && h.innateUp) gainBuff(ctx, h.id, h.id, 1, 'Deep Roots');
   });
   for (const f of boardFoes(s)) rolls.push({ id: f.id, ini: foeDef(f.defId).initiative, side: 'foe', tie: 10 + f.lane });
   rolls.sort((a, b2) => b2.ini - a.ini || (a.side === b2.side ? 0 : a.side === 'hero' ? -1 : 1) || a.tie - b2.tie);

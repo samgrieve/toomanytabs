@@ -58,7 +58,7 @@ export function faceText(face: Face): string {
     case 'atk':
       return `${face.value} damage`;
     case 'def':
-      return `${face.value} armor`;
+      return `${face.value} block`;
     case 'snag':
       return 'Snag — banks into your fallback meter';
     case 'blank':

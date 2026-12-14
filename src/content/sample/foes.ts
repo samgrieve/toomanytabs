@@ -71,7 +71,7 @@ export const SAMPLE_FOES: FoeDef[] = [
         id: 'crush',
         name: 'Crush',
         snagCost: 2,
-        text: 'If it rolls 2+ snags, its target takes 1 extra damage that ignores armor.',
+        text: 'If it rolls 2+ snags, its target takes 1 extra damage that ignores Defense dice.',
         effect: { op: 'damage', amount: 1, target: 'target', pierce: true },
       },
     ],

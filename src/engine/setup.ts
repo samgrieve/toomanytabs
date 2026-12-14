@@ -41,6 +41,7 @@ function createInner(o: NewGameOptions, defs: NonNullable<GameState['defs']>): {
       form: d.form,
       trained: { hp: 0, dex: 0, atk: 0, def: 0 },
       hp: d.stats.hp,
+      buffHp: 0,
       pos: null,
       ko: false,
       skills: Object.fromEntries(d.skills.map((sk) => [sk.id, { learned: !!sk.starting, spent: false }])),

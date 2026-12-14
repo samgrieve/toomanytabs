@@ -37,7 +37,7 @@ function describeInner(s: GameState, a: Action): string {
     case 'strike':
       return `Strike ${n(s, s.battle?.heroTurn?.targetId)}`;
     case 'slot-armor':
-      return 'Slot armor';
+      return 'Slot a Defense die';
     case 'use-face': {
       const r = s.battle?.heroTurn?.rolled?.[a.rolledIndex];
       if (r?.face.kind === 'snag') return 'Bank a snag';
@@ -64,7 +64,9 @@ function describeInner(s: GameState, a: Action): string {
     case 'tweak-move':
       return `Tweak: move ${n(s, a.unitId)} to ${where(a.to)}`;
     case 'tweak-clear-armor':
-      return `Tweak: clear ${n(s, a.unitId)}'s armor`;
+      return `Tweak: clear ${n(s, a.unitId)}'s Defense dice`;
+    case 'tweak-buff':
+      return `Tweak: ${n(s, a.unitId)} ${a.delta > 0 ? '+' : ''}${a.delta} Buff HP`;
     case 'foe-begin':
       return 'Foe moves';
     case 'foe-roll':

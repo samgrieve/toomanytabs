@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { EffectSpec, EffectTarget, Face, PlacementCode } from '../../../content/schema';
-import { PLACEMENT_CODES, type Issue } from '../../../content/validate';
+import { BUFF_TARGETS, PLACEMENT_CODES, type Issue } from '../../../content/validate';
 import { HOOKS } from '../../../content/hooks';
 import { autoIcon, autoLabel, describeEffect } from '../../workshop';
 import { Icon, ICON_NAMES } from '../icons';
@@ -165,7 +165,7 @@ export interface EffectEditorProps {
 const OP_NAMES: Record<EffectSpec['op'], string> = {
   damage: 'Damage',
   heal: 'Heal',
-  armor: 'Ward (Ready slot)',
+  buff: 'Gain Buff HP',
   snag: 'Bank snags',
   status: 'Status',
   none: 'Nothing',
@@ -184,8 +184,8 @@ function defaultEffect(op: OpChoice, targets: EffectTarget[]): EffectSpec {
       return { op: 'damage', amount: 1, target: t };
     case 'heal':
       return { op: 'heal', amount: 1, target: targets.includes('self') ? 'self' : t };
-    case 'armor':
-      return { op: 'armor', amount: 1 };
+    case 'buff':
+      return { op: 'buff', amount: 1, target: 'self' };
     case 'snag':
       return { op: 'snag', amount: 1 };
     case 'status':
@@ -209,7 +209,7 @@ export function EffectEditor({ value: e, onChange, targets, ops, usedBy }: Effec
   return (
     <span className="ws-effect">
       <Select value={current} options={choices} onChange={(op) => onChange(defaultEffect(op, tids))} />
-      {(e.op === 'damage' || e.op === 'heal' || e.op === 'armor' || e.op === 'snag') && (
+      {(e.op === 'damage' || e.op === 'heal' || e.op === 'buff' || e.op === 'snag') && (
         <Num value={e.amount} min={1} onChange={(amount) => onChange({ ...e, amount })} bad={!Number.isInteger(e.amount) || e.amount < 1} width={56} />
       )}
       {e.op === 'status' && (
@@ -217,6 +217,12 @@ export function EffectEditor({ value: e, onChange, targets, ops, usedBy }: Effec
           <Text value={e.status} placeholder="status name" maxLength={24} onChange={(status) => onChange({ ...e, status })} />
           <span className="muted">×</span>
           <Num value={e.stacks} min={1} onChange={(stacks) => onChange({ ...e, stacks })} width={52} />
+        </>
+      )}
+      {e.op === 'buff' && (
+        <>
+          <span className="muted">to</span>
+          <Select value={e.target} options={BUFF_TARGETS} onChange={(target) => onChange({ ...e, target })} />
         </>
       )}
       {(e.op === 'damage' || e.op === 'heal' || e.op === 'status') && (
@@ -260,7 +266,7 @@ export function EffectEditor({ value: e, onChange, targets, ops, usedBy }: Effec
 // Skill die faces
 // ---------------------------------------------------------------------------
 
-const HERO_FACE_OPS: EffectSpec['op'][] = ['damage', 'heal', 'armor', 'snag', 'status', 'none', 'custom'];
+const HERO_FACE_OPS: EffectSpec['op'][] = ['damage', 'heal', 'buff', 'snag', 'status', 'none', 'custom'];
 
 export function FaceEditor({
   face,

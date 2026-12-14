@@ -13,6 +13,7 @@ import {
   samePos,
   seatOf,
   totalArmor,
+  buffHp,
   type HeroUnit,
   type Pos,
   type Unit,
@@ -287,6 +288,7 @@ function Token({
 }) {
   const max = u.side === 'hero' ? maxHp(u as HeroUnit) : u.maxHp;
   const armor = totalArmor(u);
+  const buff = buffHp(u);
   const frac = Math.max(0, u.hp / max);
   const R = 46;
   const C = 2 * Math.PI * R;
@@ -324,7 +326,7 @@ function Token({
                 ))}
               </>
             ) : (
-              <>Health {u.hp}/{max} · Armor {armor}</>
+              <>Health {u.hp}/{max}{buff > 0 ? ` +${buff} Buff HP` : ''} · Defense {armor}</>
             )}
           </>
         }
@@ -343,6 +345,7 @@ function Token({
             {armor}
           </span>
         )}
+        {buff > 0 && <span className="token-buff mono">+{buff}</span>}
         {f && <span className="token-pts mono">{f.points}</span>}
         <span className="token-form">
           <Icon name={u.form} size={11} stroke={2.2} />
@@ -387,6 +390,18 @@ function TweakPopover() {
       </div>
       {u.side === 'hero' && (
         <div className="tp-row">
+          <span>Buff HP</span>
+          <button className="btn small icon" disabled={buffHp(u) === 0} onClick={() => act({ type: 'tweak-buff', unitId: u.id, delta: -1 })}>
+            <Icon name="minus" size={14} />
+          </button>
+          <b className="mono">{buffHp(u)}</b>
+          <button className="btn small icon" onClick={() => act({ type: 'tweak-buff', unitId: u.id, delta: 1 })}>
+            <Icon name="plus" size={14} />
+          </button>
+        </div>
+      )}
+      {u.side === 'hero' && (
+        <div className="tp-row">
           <span>Snags</span>
           <button className="btn small icon" onClick={() => act({ type: 'tweak-snags', unitId: u.id, delta: -1 })}>
             <Icon name="minus" size={14} />
@@ -402,7 +417,7 @@ function TweakPopover() {
           Move…
         </button>
         <button className="btn small" disabled={totalArmor(u) === 0} onClick={() => act({ type: 'tweak-clear-armor', unitId: u.id })}>
-          Clear armor
+          Clear Defense dice
         </button>
       </div>
     </motion.div>

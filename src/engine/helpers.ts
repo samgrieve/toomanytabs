@@ -102,6 +102,12 @@ export function foeDefOf(f: FoeUnit) {
   return foeDef(f.defId);
 }
 
+/** Total damage a unit's Defense dice (hero Ready slots, foe blocks) will soak. */
 export function totalArmor(u: Unit): number {
   return (u.side === 'hero' ? u.ready : u.armor).reduce((a, c) => a + c.value, 0);
+}
+
+/** A hero's Buff HP (0 for foes and for games saved before Buff HP existed). */
+export function buffHp(u: Unit): number {
+  return u.side === 'hero' ? (u.buffHp ?? 0) : 0;
 }

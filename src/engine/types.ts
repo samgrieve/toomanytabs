@@ -32,6 +32,8 @@ export interface HeroUnit {
   /** Trained bonus on top of the hero's starting stat. */
   trained: Record<StatKey, number>;
   hp: number;
+  /** Buff HP: temporary extra HP, lost first (after Ready Defense dice). Not healable; cleared at battle end and on KO. */
+  buffHp: number;
   pos: Pos | null;
   ko: boolean;
   skills: Record<string, HeroSkillState>;
@@ -200,7 +202,8 @@ export type TweakAction =
   | { type: 'tweak-hp'; unitId: UnitId; delta: number }
   | { type: 'tweak-snags'; unitId: UnitId; delta: number }
   | { type: 'tweak-move'; unitId: UnitId; to: Pos }
-  | { type: 'tweak-clear-armor'; unitId: UnitId };
+  | { type: 'tweak-clear-armor'; unitId: UnitId }
+  | { type: 'tweak-buff'; unitId: UnitId; delta: number };
 
 export type SystemAction =
   | { type: 'foe-begin' }

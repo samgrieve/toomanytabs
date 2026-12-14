@@ -22,6 +22,11 @@ export const KEYWORDS: Record<string, Keyword> = {
     text: 'How many Defense dice you can roll each turn, minus any Defense dice still sitting in your Ready slots.',
   },
   health: { term: 'Health', icon: 'hp', text: 'Lose your last point and you are knocked out (KO) for the rest of the battle.' },
+  buff: {
+    term: 'Buff HP',
+    icon: 'ward',
+    text: 'Temporary extra HP on top of Health. Damage takes it after Ready Defense dice and before Health, even piercing damage and attrition. Healing can’t restore it, and it’s lost at the end of battle or on a KO.',
+  },
   snag: {
     term: 'Snag',
     icon: 'snag',
@@ -35,7 +40,7 @@ export const KEYWORDS: Record<string, Keyword> = {
   ready: {
     term: 'Ready slot',
     icon: 'def',
-    text: 'Holds armor and wards. Incoming damage is soaked by Ready dice before it reaches Health. Cleared at the end of battle.',
+    text: 'Holds rolled Defense dice. Each one blocks that much incoming damage before Buff HP and Health. Piercing damage skips them. Cleared at the end of battle.',
   },
   stowed: {
     term: 'Stowed slot',

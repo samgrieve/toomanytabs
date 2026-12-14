@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { FOES } from '../../content';
-import { ATTRITION_FROM_ROUND, FALLBACK_MAX, maxHp, totalArmor, type GameEvent, type GameState, type HeroUnit } from '../../engine';
+import { ATTRITION_FROM_ROUND, FALLBACK_MAX, buffHp, maxHp, totalArmor, type GameEvent, type GameState, type HeroUnit } from '../../engine';
 import { useStore } from '../store';
 import { Emblem, HpBar, Pips } from './bits';
 import { Icon } from './icons';
@@ -51,7 +51,7 @@ export function PartyPanel() {
                   )}
                 </div>
                 <div className="pc-bars">
-                  <Tip content={<><b>Health</b>{h.hp} of {maxHp(h)}</>}>
+                  <Tip content={<><b>Health</b>{h.hp} of {maxHp(h)}{buffHp(h) > 0 ? `, plus ${buffHp(h)} Buff HP` : ''}</>}>
                     <HpBar hp={h.hp} max={maxHp(h)} color={h.color} />
                   </Tip>
                 </div>
@@ -61,9 +61,18 @@ export function PartyPanel() {
                       <Icon name="snag" size={12} /> <Pips n={h.snags} max={FALLBACK_MAX} cls="tiny snag-pips" />
                     </span>
                   </Tip>
-                  <span>
-                    <Icon name="def" size={12} /> {totalArmor(h)}
-                  </span>
+                  <Tip content={<><b>Defense</b>{totalArmor(h)} damage blocked by Ready Defense dice</>}>
+                    <span>
+                      <Icon name="def" size={12} /> {totalArmor(h)}
+                    </span>
+                  </Tip>
+                  {buffHp(h) > 0 && (
+                    <Tip content={<><b>Buff HP</b>{buffHp(h)} temporary HP</>}>
+                      <span className="buff-text">
+                        <Icon name="ward" size={12} /> +{buffHp(h)}
+                      </span>
+                    </Tip>
+                  )}
                 </div>
               </div>
               {away && room && (
@@ -267,13 +276,16 @@ export function describeEvent(s: GameState, e: GameEvent, detail: boolean): { ic
       return detail ? { icon: 'atk', text: `${actor} strikes ${nm(s, d.targetId)}.`, cls: 'hero' } : null;
     case 'damage': {
       const src = d.kind === 'attrition' ? 'Attrition' : nm(s, d.sourceId);
-      const abs = d.absorbed ? ` (${d.absorbed} soaked)` : '';
+      const parts = [d.absorbed ? `${d.absorbed} blocked` : '', d.buffAbsorbed ? `${d.buffAbsorbed} off Buff HP` : ''].filter(Boolean);
+      const abs = parts.length ? ` (${parts.join(', ')})` : '';
       return { icon: 'atk', text: `${src} → ${nm(s, d.targetId)}: ${d.dealt} damage${abs}.`, cls: d.sourceSide ?? 'sys' };
     }
     case 'healed':
       return { icon: 'heart', text: `${nm(s, d.targetId)} heals ${d.effective}.`, cls: 'hero' };
     case 'armor_gained':
-      return { icon: 'def', text: `${actor} gains ${d.amount} armor.`, cls: 'hero' };
+      return { icon: 'def', text: `${actor} slots ${d.amount} Defense.`, cls: 'hero' };
+    case 'buff_gained':
+      return { icon: 'ward', text: `${nm(s, d.targetId)} gains ${d.amount} Buff HP (${d.total}).`, cls: 'hero' };
     case 'snag_banked':
       return detail ? { icon: 'snag', text: `${actor} banks ${d.count} snag${d.count > 1 ? 's' : ''} (${d.total}).`, cls: 'hero' } : null;
     case 'skill_used':
@@ -295,7 +307,7 @@ export function describeEvent(s: GameState, e: GameEvent, detail: boolean): { ic
     case 'takeover':
       return { icon: 'users', text: `${nm(s, d.heroId)} changes hands.`, cls: 'sys' };
     case 'armor_dropped':
-      return detail ? { icon: 'def', text: `${actor} drops a ${d.value} armor die.`, cls: 'hero' } : null;
+      return detail ? { icon: 'def', text: `${actor} drops a ${d.value} Defense die.`, cls: 'hero' } : null;
     case 'turn_ended':
     case 'foe_targeted':
     case 'foe_attack':

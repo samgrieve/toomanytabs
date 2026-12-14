@@ -211,7 +211,7 @@ function ActionBar() {
       );
     } else {
       prompt = 'Resolve your dice';
-      sub = 'Strike, slot armor, use skills and fallbacks, then end your turn.';
+      sub = 'Strike, slot Defense dice, use skills and fallbacks, then end your turn.';
       primary = (
         <button className="btn primary" onClick={() => act({ type: 'end-turn', unitId: curHero.id })}>
           End turn <span className="kbd">E</span>

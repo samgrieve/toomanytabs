@@ -306,7 +306,7 @@ export function HeroForm({
               <EffectEditor
                 value={f.effect}
                 targets={HERO_TARGETS}
-                ops={['damage', 'heal', 'armor', 'status', 'custom']}
+                ops={['damage', 'heal', 'buff', 'status', 'custom']}
                 usedBy="hero-fallback"
                 onChange={(effect) => set({ fallback: h.fallback.map((x, j) => (j === i ? { ...x, effect } : x)) })}
               />

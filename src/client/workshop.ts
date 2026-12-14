@@ -173,8 +173,8 @@ export function describeEffect(e: EffectSpec, who: 'hero' | 'foe' = 'hero'): str
       return `Deal ${e.amount}${e.pierce ? ' piercing' : ''} damage to ${tgt(e.target)}.`;
     case 'heal':
       return e.target === 'self' ? `Heal yourself for ${e.amount}.` : `Heal ${tgt(e.target)} for ${e.amount}.`;
-    case 'armor':
-      return `Place a ${e.amount}-point ward in a Ready slot. It soaks damage like armor.`;
+    case 'buff':
+      return e.target === 'self' ? `Gain ${e.amount} Buff HP.` : `Give ${tgt(e.target)} ${e.amount} Buff HP.`;
     case 'snag':
       return `Bank ${e.amount} snag${e.amount === 1 ? '' : 's'}.`;
     case 'status':
@@ -196,8 +196,8 @@ export function autoLabel(e: EffectSpec): string {
     case 'damage':
       return e.target === 'all-foes' || e.target === 'adjacent-foes' ? `${e.amount}✦` : String(e.amount);
     case 'heal':
+    case 'buff':
       return `+${e.amount}`;
-    case 'armor':
     case 'snag':
       return String(e.amount);
     case 'status':
@@ -213,7 +213,7 @@ export function autoIcon(e: EffectSpec): string {
       return e.target === 'all-foes' ? 'burst' : e.target === 'adjacent-foes' ? 'thorn' : 'spark';
     case 'heal':
       return 'heart';
-    case 'armor':
+    case 'buff':
       return 'ward';
     case 'snag':
       return 'snag';
