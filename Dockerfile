@@ -2,6 +2,11 @@
 # Stats live in SQLite at /data/toomanytabs.db, so mount a persistent volume at /data.
 
 FROM node:22-bookworm-slim AS build
+# better-sqlite3 compiles from source when no prebuilt binary matches, which needs
+# python3, make and g++. Build stage only: the runtime image stays slim.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 make g++ \
+ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
