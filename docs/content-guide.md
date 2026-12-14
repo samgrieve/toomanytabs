@@ -25,6 +25,7 @@ The heroes and foes that ship today (Kip, Bramble, Mire Skulker, …) are **plac
 | **Snag** | A miss face. Snags on Attack and Defense dice bank automatically into the **Fallback** meter (max 5). |
 | **Fallback skill** | A skill paid for with banked snags, not dice. One per turn. |
 | **Awaken** | Spend a full meter (5 snags) to upgrade your innate for the rest of the adventure. |
+| **Locked area** | Faces with placement **L** wait there and can be used on any later turn of the battle. A revive face there fires by itself when its hero would be knocked out. |
 | **Ready / Stowed** | Slots for rolled Defense dice. Each Defense die in Ready (4) blocks that much damage; Stowed (2) carries between battles. |
 | **Buff HP** | Temporary extra HP on top of Health, granted by skills. Damage takes it after Ready Defense dice and before Health (piercing damage and attrition too). Stacks with no cap, can't be healed, and is lost at the end of battle or on a KO. |
 | **Spent** | A skill die that was used is spent until the battle ends. |
@@ -87,8 +88,17 @@ Skills (up to 16; a 4×4 grid, row 0 at the top):
        - "heal <N> self" / "heal <N> any hero" / "heal <N> all heroes"
        - "<N> Buff HP self" / "<N> Buff HP any hero" / "<N> Buff HP all heroes"
        - "status <name> ×N on <target>"
-       - "snag" / "blank"
+       - "revive a hero to <N> HP" / "revive every hero to <N> HP"
+         (on an L face it also saves its hero automatically from a knockout)
+       - "draw <N> loot" / "draw <N> rare loot"     (adventures only)
+       - "+<N> Dexterity until the end of the turn"  (or Health/Attack/Defense;
+         "...of the round", "for the rest of the battle", "for the rest of the adventure";
+         use "-<N>" to lower it)
+       - "heal <N> each turn for <T> turns"           (or "each turn" for the whole battle)
+       - "snag" / "2 snags" / "blank"
+       - multiply or re-roll other skill dice: describe it in words, then pick the dice in the Workshop
        - anything else: describe it in words (it becomes a custom hook)
+    Must be used: yes | no   (default no: an unused die stays fresh for a later turn)
 
 Fallback skills (paid with snags):
   - <name> — cost <N> — <effect>

@@ -32,6 +32,7 @@ export type Pending =
   | null
   | { kind: 'face'; rolledIndex: number; target: 'any-hero' | 'any-foe' }
   | { kind: 'fallback'; skillId: string; target: 'any-hero' | 'any-foe' }
+  | { kind: 'locked'; index: number; target: 'any-hero' | 'any-foe' }
   | { kind: 'tweak-move'; unitId: string };
 
 export interface Toast {

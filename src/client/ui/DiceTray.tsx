@@ -139,11 +139,20 @@ function HeroDice({ h }: { h: HeroUnit }) {
   const use = (i: number, r: RolledDie) => {
     if (r.face.kind !== 'skill') return act({ type: 'use-face', unitId: h.id, rolledIndex: i });
     const e = r.face.effect;
+    // Revives pick among knocked-out heroes on the table, and L faces just go to the Locked area.
+    if (e.op === 'revive' || r.face.code === 'L') return act({ type: 'use-face', unitId: h.id, rolledIndex: i });
     const tgt = 'target' in e ? e.target : null;
     if (tgt === 'any-hero') return set({ pending: { kind: 'face', rolledIndex: i, target: 'any-hero' } });
     if (tgt === 'any-foe' && !ht.targetId) return set({ pending: { kind: 'face', rolledIndex: i, target: 'any-foe' } });
     act({ type: 'use-face', unitId: h.id, rolledIndex: i });
   };
+
+  const node = (r: RolledDie) => (r.ref.kind === 'skill' ? heroDef(h.defId).skills.find((s) => s.id === (r.ref as { skillId: string }).skillId) : undefined);
+  const canReroll = (r: RolledDie) =>
+    r.ref.kind === 'skill' &&
+    (r.status === 'pending' || (r.status === 'wasted' && r.face.kind === 'blank')) &&
+    !!ht.rerolls?.some((p) => p.left > 0 && p.skills.includes((r.ref as { skillId: string }).skillId));
+  const rerollsLeft = (ht.rerolls ?? []).reduce((a, p) => a + p.left, 0);
 
   return (
     <div className="tray-rolled">
@@ -152,14 +161,25 @@ function HeroDice({ h }: { h: HeroUnit }) {
           {rolled.map((r, i) => {
             const die = dieDef(r.dieId);
             const done = r.status !== 'pending';
+            const must = !!node(r)?.mandatory;
             return (
               <motion.div key={`${ht.rollId}-${i}`} className={`rolled ${done ? 'done' : ''} st-${r.status}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                <Tip content={<><b>{refLabel(h, r.ref)}</b>{faceText(r.face)}</>}>
-                  <Die die={die} face={r.face} rollKey={ht.rollId} color={h.color} size={50} delay={i * 70} />
+                {(r.mult ?? 1) > 1 && (
+                  <Tip content={<><b>Multiplied</b>This die's amounts are multiplied by {r.mult}.</>}>
+                    <span className="mult-badge">×{r.mult}</span>
+                  </Tip>
+                )}
+                <Tip content={<><b>{refLabel(h, r.ref)}</b>{faceText(r.face)}{must ? ' Must be used: it applies itself at the end of your turn.' : ''}</>}>
+                  <Die die={die} face={r.face} rollKey={`${ht.rollId}-${r.faceIndex}`} color={h.color} size={50} delay={i * 70} />
                 </Tip>
                 <span className="rolled-name">{refLabel(h, r.ref)}</span>
+                {mine && canReroll(r) && (
+                  <button className="btn small ghost" title="Re-roll this die" onClick={() => act({ type: 'reroll', unitId: h.id, rolledIndex: i })}>
+                    ↻ Re-roll
+                  </button>
+                )}
                 {done ? (
-                  <span className={`rolled-status s-${r.status}`}>{STATUS_LABEL[r.status]}</span>
+                  <span className={`rolled-status s-${r.status}`}>{r.status === 'slotted' && r.face.kind === 'skill' ? 'locked' : STATUS_LABEL[r.status]}</span>
                 ) : mine ? (
                   <span className="rolled-acts">
                     {r.face.kind === 'def' && (
@@ -172,9 +192,13 @@ function HeroDice({ h }: { h: HeroUnit }) {
                         <button className="btn small primary" onClick={() => use(i, r)}>
                           Use
                         </button>
-                        <button className="btn small ghost" onClick={() => act({ type: 'keep-face', unitId: h.id, rolledIndex: i })} title="Don't use it; the die stays fresh">
-                          Keep
-                        </button>
+                        {must ? (
+                          <span className="must-use">must use</span>
+                        ) : (
+                          <button className="btn small ghost" onClick={() => act({ type: 'keep-face', unitId: h.id, rolledIndex: i })} title="Don't use it; the die stays fresh">
+                            Keep
+                          </button>
+                        )}
                       </>
                     )}
                     {r.face.kind === 'snag' && r.ref.kind === 'skill' && (
@@ -206,6 +230,7 @@ function HeroDice({ h }: { h: HeroUnit }) {
         ) : (
           <span className="muted">{ht.struck ? 'Strike landed.' : 'No attack damage rolled.'}</span>
         )}
+        {rerollsLeft > 0 && <span className="muted">↻ {rerollsLeft} re-roll{rerollsLeft === 1 ? '' : 's'} left</span>}
         {mine && rolled.some((r) => r.face.kind === 'def' && r.status === 'pending') && (
           <button
             className="btn"

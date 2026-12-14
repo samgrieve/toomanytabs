@@ -405,6 +405,7 @@
 }
 .cell.mark-move,
 .cell.mark-deploy,
+.cell.mark-place,
 .cell.mark-tweak {
   cursor: pointer;
 }
@@ -416,11 +417,13 @@
 .cell.mark-move:hover .socket {
   background: radial-gradient(circle, rgba(242, 181, 68, 0.35), rgba(242, 181, 68, 0.06));
 }
-.cell.mark-deploy .socket {
+.cell.mark-deploy .socket,
+.cell.mark-place .socket {
   border-color: rgba(95, 179, 217, 0.6);
   background: radial-gradient(circle, rgba(95, 179, 217, 0.18), transparent);
 }
-.cell.mark-deploy:hover .socket {
+.cell.mark-deploy:hover .socket,
+.cell.mark-place:hover .socket {
   background: radial-gradient(circle, rgba(95, 179, 217, 0.38), transparent);
 }
 .cell.mark-tweak .socket {
@@ -1961,4 +1964,89 @@
   border-radius: 50%;
   display: block;
   user-select: none;
+}
+
+/* ---- Locked area, effect chips, re-rolls, multipliers ---- */
+.mat-extras {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 2px 0 6px;
+}
+.locked-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-left: 4px;
+}
+.locked-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 5px;
+  border-radius: 8px;
+  border: 1px dashed color-mix(in srgb, var(--hc, #888) 70%, transparent);
+  background: color-mix(in srgb, var(--hc, #888) 12%, transparent);
+  font-size: 12px;
+}
+.locked-face .btn {
+  padding: 1px 7px;
+}
+.effect-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.effect-chip.up {
+  color: #8fd694;
+}
+.effect-chip.down {
+  color: #f08a8a;
+}
+.mod-badge {
+  font-size: 11px;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: rgba(143, 214, 148, 0.16);
+  color: #8fd694;
+}
+.mod-badge.down {
+  background: rgba(240, 138, 138, 0.16);
+  color: #f08a8a;
+}
+.rolled {
+  position: relative;
+}
+.mult-badge {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 8px;
+  background: #f2b544;
+  color: #1b1b1b;
+  z-index: 2;
+}
+.must-use {
+  font-size: 10.5px;
+  color: #f2b544;
+}
+.choice-bar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
 }

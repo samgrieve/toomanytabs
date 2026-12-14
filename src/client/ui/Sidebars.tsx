@@ -341,6 +341,7 @@ export function describeEvent(s: GameState, e: GameEvent, detail: boolean): { ic
       if (d.purpose === 'initiative') return detail ? { icon: 'dice', text: `${actor} rolls ${d.dice[0].value} for initiative.`, cls: 'hero' } : null;
       const faces = (d.dice as any[]).map((x) => (x.face === 'snag' ? '⌁' : x.face === 'blank' ? '·' : x.value)).join(' ');
       const who = d.purpose === 'foe' ? (FOES[d.foeDefId]?.name ?? 'Foe') : actor;
+      if (d.purpose === 'reroll') return { icon: 'dice', text: `${actor} re-rolls: ${faces}`, cls: 'hero' };
       return { icon: 'dice', text: `${who} rolls ${d.dice.length}: ${faces}`, cls: d.purpose === 'foe' ? 'foe' : 'hero' };
     }
     case 'attack':
@@ -352,6 +353,7 @@ export function describeEvent(s: GameState, e: GameEvent, detail: boolean): { ic
       return { icon: 'atk', text: `${src} → ${nm(s, d.targetId)}: ${d.dealt} damage${abs}.`, cls: d.sourceSide ?? 'sys' };
     }
     case 'healed':
+      if (d.kind === 'regen' && !d.effective && !detail) return null;
       return { icon: 'heart', text: `${nm(s, d.targetId)} heals ${d.effective}.`, cls: 'hero' };
     case 'armor_gained':
       return { icon: 'def', text: `${actor} slots ${d.amount} Defense.`, cls: 'hero' };
@@ -367,6 +369,30 @@ export function describeEvent(s: GameState, e: GameEvent, detail: boolean): { ic
       return detail ? { icon: 'snag', text: `${actor} banks ${d.count} snag${d.count > 1 ? 's' : ''} (${d.total}).`, cls: 'hero' } : null;
     case 'skill_used':
       return { icon: 'spark', text: `${actor} uses ${d.label}.`, cls: 'hero' };
+    case 'revived':
+      return { icon: 'lucide:heart-pulse', text: `${nm(s, d.targetId)} is revived with ${d.hp} Health (${d.label}).`, cls: 'win' };
+    case 'hero_returned':
+      return detail ? { icon: 'dex', text: `${nm(s, d.heroId)} returns to the board.`, cls: 'hero' } : null;
+    case 'locked_revive':
+      return { icon: 'lucide:heart-pulse', text: `${nm(s, d.heroId)} would fall, but ${d.label} springs from the Locked area: back to ${d.hp} Health!`, cls: 'win' };
+    case 'face_locked':
+      return { icon: 'lock', text: `${actor} locks ${d.label} away for later.`, cls: 'hero' };
+    case 'locked_used':
+      return { icon: 'lock', text: `${actor} uses locked ${d.label}.`, cls: 'hero' };
+    case 'dice_multiplied':
+      return { icon: 'x', text: `${actor}'s ${d.label} multiplies ${d.count} ${d.count === 1 ? 'die' : 'dice'} by ${d.factor}.`, cls: 'hero' };
+    case 'rerolls_gained':
+      return detail ? { icon: 'dice', text: `${actor} gets ${d.times} re-roll${d.times === 1 ? '' : 's'}.`, cls: 'hero' } : null;
+    case 'stat_modified':
+      return { icon: d.amount > 0 ? 'lucide:trending-up' : 'lucide:trending-down', text: `${nm(s, d.targetId)}: ${d.amount > 0 ? '+' : ''}${d.amount} ${d.statName} (${({ turn: 'this turn', round: 'this round', battle: 'this battle', adventure: 'this adventure' } as Record<string, string>)[d.duration]}).`, cls: 'hero' };
+    case 'mod_expired':
+      return detail ? { icon: 'hourglass', text: `${nm(s, d.targetId)}'s ${d.amount > 0 ? '+' : ''}${d.amount} ${d.statName} wears off.`, cls: 'sys' } : null;
+    case 'regen_gained':
+      return { icon: 'lucide:sprout', text: `${nm(s, d.targetId)} will heal ${d.amount} each turn${d.turns ? ` for ${d.turns} turns` : ''}.`, cls: 'hero' };
+    case 'loot_drawn':
+      return { icon: 'lucide:gem', text: `${actor} draws ${(d.lootIds as string[]).map(lootName).join(', ')}${d.over ? ' (over the limit: discard down after the battle)' : ''}.`, cls: 'hero' };
+    case 'choice_pending':
+      return null;
     case 'fallback_used':
       return { icon: 'snag', text: `${actor} falls back (${d.cost} snags).`, cls: 'hero' };
     case 'innate_awakened':

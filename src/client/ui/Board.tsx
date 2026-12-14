@@ -25,7 +25,7 @@ import { Icon } from './icons';
 import { Tip } from './Tip';
 import { LANE_COLORS, ROW_NAMES, useView } from './view';
 
-type CellMark = { kind: 'move'; cost: number } | { kind: 'deploy' } | { kind: 'tweak' } | null;
+type CellMark = { kind: 'move'; cost: number } | { kind: 'deploy' } | { kind: 'tweak' } | { kind: 'place' } | null;
 
 export function Board() {
   const v = useView();
@@ -42,10 +42,16 @@ export function Board() {
 
   const units = Object.values(game.units).filter((u) => u.pos && isOnBoard(u));
   const deploy = b?.phase === 'deploy';
+  // A choice the table is waiting on, if it is mine to make.
+  const choice = game.pending?.[0] && seatOf(game, game.pending[0].chooser) === me ? game.pending[0] : null;
 
   // ---- which cells / units are clickable right now ----
   const marks = useMemo(() => {
     const m = new Map<string, CellMark>();
+    if (choice?.kind === 'place') {
+      for (const p of choice.options) m.set(key(p), { kind: 'place' });
+      return m;
+    }
     if (pending?.kind === 'tweak-move') {
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (!units.some((u) => samePos(u.pos, { col: c, row: r }))) m.set(key({ col: c, row: r }), { kind: 'tweak' });
       return m;
@@ -65,22 +71,25 @@ export function Board() {
       for (const [k, cost] of d) if (cost > 0 && cost <= v.dexLeft) m.set(k, { kind: 'move', cost });
     }
     return m;
-  }, [game, pending, deploy, selectedUnit, myTurn, curHero, ht, tweak, v.dexLeft, me, units]);
+  }, [game, pending, deploy, selectedUnit, myTurn, curHero, ht, tweak, v.dexLeft, me, units, choice]);
 
   const targetable = useMemo(() => {
     const s = new Set<string>();
-    if (pending?.kind === 'face' || pending?.kind === 'fallback') {
+    if (choice?.kind === 'target') {
+      for (const id of choice.options) s.add(id);
+    } else if (pending?.kind === 'face' || pending?.kind === 'fallback' || pending?.kind === 'locked') {
       for (const u of units) if ((pending.target === 'any-foe') === (u.side === 'foe') && !(u.side === 'hero' && u.ko)) s.add(u.id);
     } else if (myTurn && curHero && ht && !ht.rolled && !tweak) {
       for (const f of boardFoes(game)) if (inStrikeRange(game, curHero, f)) s.add(f.id);
     }
     return s;
-  }, [pending, units, myTurn, curHero, ht, tweak, game]);
+  }, [pending, units, myTurn, curHero, ht, tweak, game, choice]);
 
   const clickCell = (pos: Pos) => {
     const k = key(pos);
     const mark = marks.get(k);
     if (!mark) return;
+    if (mark.kind === 'place') return act({ type: 'choose', to: pos });
     if (mark.kind === 'tweak' && pending?.kind === 'tweak-move') {
       act({ type: 'tweak-move', unitId: pending.unitId, to: pos });
       set({ pending: null, selectedUnit: null });
@@ -91,6 +100,11 @@ export function Board() {
   };
 
   const clickUnit = (u: Unit) => {
+    if (choice?.kind === 'target' && targetable.has(u.id)) return act({ type: 'choose', targetId: u.id });
+    if (pending?.kind === 'locked' && targetable.has(u.id) && curHero) {
+      act({ type: 'use-locked', unitId: curHero.id, index: pending.index, targetId: u.id });
+      return set({ pending: null });
+    }
     if (pending?.kind === 'face' && targetable.has(u.id) && curHero) {
       act({ type: 'use-face', unitId: curHero.id, rolledIndex: pending.rolledIndex, targetId: u.id });
       return set({ pending: null });

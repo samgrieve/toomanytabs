@@ -52,7 +52,7 @@ function faceIcon(face: Face): { icon: string; label: string; cls: string } {
     case 'def':
       return { icon: 'def', label: String(face.value), cls: 'f-def' };
     case 'snag':
-      return { icon: 'snag', label: '', cls: 'f-snag' };
+      return { icon: 'snag', label: (face.count ?? 1) > 1 ? `×${face.count}` : '', cls: 'f-snag' };
     case 'blank':
       return { icon: '', label: '', cls: 'f-blank' };
     case 'ini':
@@ -69,7 +69,7 @@ export function faceText(face: Face): string {
     case 'def':
       return `${face.value} block`;
     case 'snag':
-      return 'Snag — banks into your fallback meter';
+      return (face.count ?? 1) > 1 ? `${face.count} snags — bank into your fallback meter` : 'Snag — banks into your fallback meter';
     case 'blank':
       return 'Blank';
     case 'ini':

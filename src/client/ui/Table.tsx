@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { boardFoes, inStrikeRange, seatOf, type HeroUnit } from '../../engine';
+import { boardFoes, inStrikeRange, laneName, seatOf, type HeroUnit } from '../../engine';
 import { duration } from '../../shared/stats';
 import { LocalHost } from '../local';
 import { useStore } from '../store';
@@ -179,7 +179,39 @@ function ActionBar() {
 
   const iCanDeploy = v.myHeroes.length > 0;
   const day = dayPrompt(v.game);
-  if (day) {
+  const choice = v.game.pending?.[0];
+  if (choice) {
+    const chooser = v.game.units[choice.chooser];
+    const mine = seatOf(v.game, choice.chooser) === v.me;
+    const who = v.playerOf(choice.chooser)?.name ?? 'Someone';
+    if (choice.kind === 'place') {
+      prompt = mine ? `${chooser?.name} is revived: where do they come back?` : `${who} is choosing where ${chooser?.name} comes back`;
+      sub = mine ? 'Click a highlighted space on your side.' : 'Play waits for their choice.';
+      if (mine)
+        primary = (
+          <span className="choice-bar">
+            {choice.options.map((p) => (
+              <button key={`${p.col},${p.row}`} className="btn small" onClick={() => act({ type: 'choose', to: p })}>
+                Lane {laneName(p.col)}, {p.row === 2 ? 'front' : 'back'}
+              </button>
+            ))}
+          </span>
+        );
+    } else {
+      prompt = mine ? `${choice.label}: choose a hero` : `${who} is choosing a hero for ${choice.label}`;
+      sub = mine ? 'Click a highlighted hero, or pick one here.' : 'Play waits for their choice.';
+      if (mine)
+        primary = (
+          <span className="choice-bar">
+            {choice.options.map((id) => (
+              <button key={id} className="btn small primary" onClick={() => act({ type: 'choose', targetId: id })}>
+                {v.game.units[id]?.name ?? id}
+              </button>
+            ))}
+          </span>
+        );
+    }
+  } else if (day) {
     prompt = day.main;
     sub = day.sub;
     if (campDone(v.game))
@@ -188,7 +220,7 @@ function ActionBar() {
           <Icon name="flag" /> {v.game.day >= v.game.maxDays ? 'End the adventure' : `Start day ${v.game.day + 1}`}
         </button>
       );
-  } else if (pending?.kind === 'face' || pending?.kind === 'fallback') {
+  } else if (pending?.kind === 'face' || pending?.kind === 'fallback' || pending?.kind === 'locked') {
     prompt = `Choose ${pending.target === 'any-hero' ? 'a hero' : 'a foe'}`;
     sub = 'Click a highlighted token. Esc to cancel.';
     primary = (
