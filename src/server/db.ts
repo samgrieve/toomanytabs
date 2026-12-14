@@ -79,6 +79,14 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (kind, id)
   );
   `,
+  `
+  CREATE TABLE content_art (
+    id TEXT PRIMARY KEY,
+    mime TEXT NOT NULL,
+    data BLOB NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 export function openDb(file = process.env.TOOMANYTABS_DB ?? path.resolve('data/toomanytabs.db')): DB {

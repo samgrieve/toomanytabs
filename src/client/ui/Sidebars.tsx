@@ -284,6 +284,12 @@ export function describeEvent(s: GameState, e: GameEvent, detail: boolean): { ic
       return { icon: 'heart', text: `${nm(s, d.targetId)} heals ${d.effective}.`, cls: 'hero' };
     case 'armor_gained':
       return { icon: 'def', text: `${actor} slots ${d.amount} Defense.`, cls: 'hero' };
+    case 'innate_triggered':
+      return { icon: 'kindle', text: `${actor}'s ${d.name} triggers.`, cls: 'hero' };
+    case 'counter_changed':
+      return { icon: 'dice', text: `${actor}'s counter moves ${d.before} → ${d.after}${d.cause === 'hand' ? '' : ' (automatic)'}.`, cls: 'hero' };
+    case 'effect_fizzled':
+      return { icon: 'x', text: `${d.label} fizzles: ${d.reason}`, cls: 'sys' };
     case 'buff_gained':
       return { icon: 'ward', text: `${nm(s, d.targetId)} gains ${d.amount} Buff HP (${d.total}).`, cls: 'hero' };
     case 'snag_banked':

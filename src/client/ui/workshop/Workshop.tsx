@@ -16,6 +16,7 @@ import {
   newFoe,
   newHero,
   parseContentFile,
+  restoreArt,
   saveItem,
   type WorkshopItem,
 } from '../../workshop';
@@ -369,7 +370,7 @@ function Editor({
     <div className="ws-editor">
       <div className="ws-editor-head">
         <h2>{draft.name || (isNew ? `New ${kind}` : 'Unnamed')}</h2>
-        <StatusChip status={status} />
+        {(readOnly || !report.errors.length) && <StatusChip status={status} />}
         {dirty && <span className="chip tiny">Unsaved changes</span>}
         <span style={{ flex: 1 }} />
         {!isNew && (
@@ -475,6 +476,7 @@ function Modal({ title, children, onClose }: { title: string; children: ReactNod
 interface ImportRow {
   kind: ContentKind;
   data: Def;
+  art?: string;
   exists: boolean;
   builtin: boolean;
   action: 'add' | 'overwrite' | 'copy' | 'skip';
@@ -498,7 +500,12 @@ function ImportDialog({ rows: initial, taken, onClose }: { rows: ImportRow[]; ta
         continue;
       }
       let data = r.data;
-      if (r.action === 'copy') data = duplicate(r.data, (x) => taken(r.kind, x) || usedNow.has(`${r.kind}:${x}`));
+      try {
+        data = await restoreArt(data, r.art);
+      } catch {
+        data = { ...data, art: undefined };
+      }
+      if (r.action === 'copy') data = duplicate(data, (x) => taken(r.kind, x) || usedNow.has(`${r.kind}:${x}`));
       usedNow.add(`${r.kind}:${data.id}`);
       try {
         const it = await saveItem(r.kind, data, profile.name || 'someone', r.action !== 'overwrite');

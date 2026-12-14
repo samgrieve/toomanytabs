@@ -1,4 +1,4 @@
-import type { EffectSpec, EffectTarget, Face } from '../content/schema';
+import type { EffectSpec, EffectTarget, Face, Trigger, TriggeredAbility } from '../content/schema';
 import { hero as heroDef, foe as foeDef, die as dieDef, initiativeDieId, withDefs } from '../content';
 import { ATTACK_DIE, DEFENSE_DIE, dieExpectation, faceValue, rollDie } from './dice';
 import { COLS, ROW, boardUnits, distances, isAdjacent, key, samePos, shortestPath, strikeCells, unitAt } from './grid';
@@ -15,6 +15,7 @@ import {
   currentUnitId,
   diagonalAllowed,
   fail,
+  RuleError,
   getFoe,
   getHero,
   inStrikeRange,
@@ -149,6 +150,7 @@ function authorize(s: GameState, action: Action, actor: Actor) {
       if (seatOf(s, unitId) !== actor.playerId) fail(`${unitName(s, unitId)} is controlled by another player.`);
       if (action.type === 'deploy') return;
       if (action.type === 'drop-armor') return;
+      if (action.type === 'counter') return;
       if (currentUnitId(s) !== unitId) fail(`It is not ${unitName(s, unitId)}'s turn.`);
     }
   }
@@ -345,6 +347,19 @@ function reduce(ctx: Ctx, action: Action, actor: Actor) {
       return;
     }
 
+    case 'counter': {
+      const h = getHero(s, action.unitId);
+      if (!b || b.phase !== 'fight') fail('Counter dice are used during a battle.');
+      if (h.ko) fail(`${h.name} is knocked out.`);
+      const node = heroDef(h.defId).skills.find((x) => x.id === action.skillId);
+      const st = h.skills[action.skillId];
+      if (!node?.counter || !st?.learned || st.counter === undefined) fail('That counter die isn’t in play.');
+      if (!Number.isInteger(action.delta) || action.delta === 0) fail('Change it by a whole number.');
+      moveCounter(ctx, h, node.id, action.delta, 'hand', true);
+      checkBattleEnd(ctx);
+      return;
+    }
+
     case 'end-turn': {
       const { h, t } = heroTurn(ctx, action.unitId);
       let wasted = 0;
@@ -474,16 +489,94 @@ function diceRecord(dieId: string, faceIndex: number, face: Face) {
 function bankSnag(ctx: Ctx, h: HeroUnit): boolean {
   if (h.snags >= FALLBACK_MAX) return false;
   h.snags++;
-  let extra = 0;
-  // Placeholder innate (Kip): first banked snag each battle banks one extra.
-  if (h.defId === 'kip' && !h.statuses['kindle-used'] && h.snags < FALLBACK_MAX) {
-    h.statuses['kindle-used'] = 1;
-    h.snags++;
-    extra = 1;
-  }
-  emit(ctx, 'snag_banked', { count: 1 + extra, total: h.snags }, h.id);
-  if (h.snags === FALLBACK_MAX && h.defId === 'kip' && h.innateUp) heal(ctx, h.id, h.id, 1, 'innate');
+  emit(ctx, 'snag_banked', { count: 1, total: h.snags }, h.id);
+  fireTriggers(ctx, h, 'snag-banked');
+  if (h.snags === FALLBACK_MAX) fireTriggers(ctx, h, 'meter-full');
   return true;
+}
+
+// ----------------------------------------------------------------------------
+// Innate abilities and counter dice (data-driven triggers)
+// ----------------------------------------------------------------------------
+
+/** Innate abilities active for this hero right now. */
+function innateAbilities(h: HeroUnit): TriggeredAbility[] {
+  const inn = heroDef(h.defId).innate;
+  const base = inn.effects ?? [];
+  if (!h.innateUp) return base;
+  const up = inn.upgradedEffects ?? [];
+  return inn.upgradedMode === 'replace' ? up : [...base, ...up];
+}
+
+const firing = new WeakMap<Ctx, Set<string>>();
+
+/** Run every innate ability and counter-die trigger of `h` that listens for `trigger`. */
+function fireTriggers(ctx: Ctx, h: HeroUnit, trigger: Trigger) {
+  if (!ctx.s.battle || h.ko) return;
+  let active = firing.get(ctx);
+  if (!active) firing.set(ctx, (active = new Set()));
+  const key = `${h.id}:${trigger}`;
+  if (active.has(key)) return; // an ability can't set itself off
+  active.add(key);
+  try {
+    const def = heroDef(h.defId);
+    const once = (id: string) => {
+      h.triggered ??= {};
+      if (h.triggered[id]) return false;
+      h.triggered[id] = 1;
+      return true;
+    };
+    for (const a of innateAbilities(h)) {
+      if (a.trigger !== trigger || h.ko) continue;
+      if (a.once && !once(`innate:${a.id}`)) continue;
+      emit(ctx, 'innate_triggered', { abilityId: a.id, trigger, name: h.innateUp ? def.innate.upgradedName : def.innate.name }, h.id);
+      tryEffect(ctx, a.effect, h, def.innate.name);
+    }
+    for (const node of def.skills) {
+      const st = h.skills[node.id];
+      if (!node.counter || st?.counter === undefined) continue;
+      for (const t of node.counter.triggers) {
+        if (t.trigger !== trigger || h.ko) continue;
+        if (t.once && !once(`counter:${node.id}:${t.id}`)) continue;
+        moveCounter(ctx, h, node.id, t.delta, trigger, false);
+      }
+    }
+  } finally {
+    active.delete(key);
+  }
+}
+
+/** Effects set off automatically quietly do nothing if they have no valid target. */
+function tryEffect(ctx: Ctx, e: EffectSpec, h: HeroUnit, label: string) {
+  try {
+    applyEffect(ctx, e, h, null, label);
+  } catch (err) {
+    if (!(err instanceof RuleError)) throw err;
+    emit(ctx, 'effect_fizzled', { label, reason: err.message }, h.id);
+  }
+}
+
+/** Counter dice start each battle at their starting value. */
+function initCounters(h: HeroUnit) {
+  for (const node of heroDef(h.defId).skills) {
+    const st = h.skills[node.id];
+    if (node.counter && st?.learned) st.counter = Math.min(6, Math.max(1, node.counter.start));
+  }
+}
+
+function moveCounter(ctx: Ctx, h: HeroUnit, skillId: string, delta: number, cause: string, strict: boolean) {
+  const node = heroDef(h.defId).skills.find((x) => x.id === skillId)!;
+  const st = h.skills[skillId];
+  const before = st.counter ?? node.counter!.start;
+  const after = Math.min(6, Math.max(1, before + delta));
+  if (after === before) {
+    if (strict) fail(`${node.name} is already at ${before}.`);
+    return;
+  }
+  st.counter = after;
+  emit(ctx, 'counter_changed', { skillId, before, after, cause }, h.id);
+  const step = node.die.faces[after - 1];
+  if (step?.kind === 'skill') tryEffect(ctx, step.effect, h, `${node.name} ${after}`);
 }
 
 // ----------------------------------------------------------------------------
@@ -622,6 +715,8 @@ export function dealDamage(ctx: Ctx, sourceId: UnitId | null, targetId: UnitId, 
     sourceId && src?.side === 'hero' ? sourceId : null,
   );
   if (u.hp <= 0) knockOut(ctx, u, sourceId);
+  if (u.side === 'hero' && dealt > 0 && !u.ko) fireTriggers(ctx, u, 'damaged');
+  if (u.side === 'foe' && u.defeated && src?.side === 'hero' && !src.ko) fireTriggers(ctx, src, 'foe-ko');
 }
 
 function gainBuff(ctx: Ctx, sourceId: UnitId, targetId: UnitId, amount: number, label: string) {
@@ -727,8 +822,11 @@ function checkBattleEnd(ctx: Ctx): boolean {
     const h = s.units[id] as HeroUnit;
     h.ready = [];
     h.buffHp = 0;
-    for (const st of Object.values(h.skills)) st.spent = false;
-    delete h.statuses['kindle-used'];
+    for (const st of Object.values(h.skills)) {
+      st.spent = false;
+      delete st.counter;
+    }
+    delete h.triggered;
   }
   if (s.mode === 'sandbox') endGame(ctx, result === 'win' ? 'win' : 'loss', result === 'win' ? 'battle won' : 'party wiped');
   return true;
@@ -818,9 +916,13 @@ function beginBattle(ctx: Ctx) {
     const r = rollDie(ctx.rng, iniDie);
     emit(ctx, 'dice_rolled', { purpose: 'initiative', dice: [diceRecord(iniDie.id, r.faceIndex, r.face)] }, h.id);
     rolls.push({ id, ini: faceValue(r.face), side: 'hero', tie: i });
-    // Placeholder innate (Bramble, awakened): start each battle with 1 Buff HP.
-    if (h.defId === 'bramble' && h.innateUp) gainBuff(ctx, h.id, h.id, 1, 'Deep Roots');
   });
+  for (const id of s.party) {
+    const h = s.units[id] as HeroUnit;
+    if (h.ko || !h.pos) continue;
+    initCounters(h);
+    fireTriggers(ctx, h, 'battle-start');
+  }
   for (const f of boardFoes(s)) rolls.push({ id: f.id, ini: foeDef(f.defId).initiative, side: 'foe', tie: 10 + f.lane });
   rolls.sort((a, b2) => b2.ini - a.ini || (a.side === b2.side ? 0 : a.side === 'hero' ? -1 : 1) || a.tie - b2.tie);
   b.order = rolls.map((r) => r.id);
@@ -863,6 +965,7 @@ function startTurn(ctx: Ctx) {
     if (inReach.length === 1) b.heroTurn.targetId = inReach[0].id;
   }
   emit(ctx, 'turn_started', { unitId: u.id, side: u.side }, u.side === 'hero' ? u.id : null);
+  if (u.side === 'hero') fireTriggers(ctx, u, 'turn-start');
 }
 
 function advanceTurn(ctx: Ctx) {
@@ -883,6 +986,11 @@ function endRound(ctx: Ctx) {
   const s = ctx.s;
   const b = s.battle!;
   emit(ctx, 'round_ended', { round: b.round }, null);
+  for (const id of s.party) {
+    const h = s.units[id] as HeroUnit;
+    if (!h.ko && h.pos) fireTriggers(ctx, h, 'round-end');
+  }
+  if (checkBattleEnd(ctx)) return;
   while (boardFoes(s).length < MAX_BOARD_FOES && b.queue.length > 0) {
     const defId = b.queue.shift()!;
     if (!placeFoe(ctx, defId, 'refill')) {

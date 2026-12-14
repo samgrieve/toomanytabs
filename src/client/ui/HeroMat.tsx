@@ -227,7 +227,8 @@ export function HeroMat() {
               const trainable = !learned && (sk.requires.length === 0 || sk.requires.some((r) => h.skills[r]?.learned));
               const selected = !!ht?.selected.some((x) => x.kind === 'skill' && x.skillId === sk.id);
               const br = d.branches.find((b) => b.id === sk.branch);
-              const clickable = learned && !st.spent && canAct && beforeRoll;
+              const counter = sk.counter ? st?.counter : undefined;
+              const clickable = learned && !st.spent && canAct && beforeRoll && !sk.counter;
               return (
                 <Tip
                   key={sk.id}
@@ -237,9 +238,22 @@ export function HeroMat() {
                     <>
                       <b>{sk.name}</b>
                       {learned ? (st.spent ? 'Spent this battle.' : clickable ? 'Click to add it to this roll.' : 'Learned.') : trainable ? 'Trainable with a training point (adventure mode, later milestone).' : `Requires ${sk.requires.map((r) => d.skills.find((x) => x.id === r)?.name).join(' or ')}.`}
-                      <div style={{ marginTop: 6 }}>
-                        <HeroDieFaces die={sk.die} color={h.color} size={18} />
-                      </div>
+                      {sk.counter ? (
+                        <div style={{ marginTop: 6 }}>
+                          Counter die ({sk.counter.code}), starts at {sk.counter.start}. Use − and + to move it.
+                          {sk.die.faces.map((f, i) =>
+                            f.kind === 'skill' ? (
+                              <div key={i}>
+                                At {i + 1}: {f.text}
+                              </div>
+                            ) : null,
+                          )}
+                        </div>
+                      ) : (
+                        <div style={{ marginTop: 6 }}>
+                          <HeroDieFaces die={sk.die} color={h.color} size={18} />
+                        </div>
+                      )}
                     </>
                   }
                 >
@@ -249,6 +263,18 @@ export function HeroMat() {
                       <Icon name={(sk.die.faces.find((f) => f.kind === 'skill') as { icon?: string } | undefined)?.icon ?? 'dice'} size={16} stroke={2} />
                     </span>
                     <span className="node-name">{sk.name}</span>
+                    {counter !== undefined && (
+                      <span className="node-counter" onClick={(e) => e.stopPropagation()}>
+                        <button disabled={!mine || counter <= 1} onClick={() => act({ type: 'counter', unitId: h.id, skillId: sk.id, delta: -1 })} aria-label={`Lower ${sk.name}`}>
+                          −
+                        </button>
+                        <b className="mono">{counter}</b>
+                        <button disabled={!mine || counter >= 6} onClick={() => act({ type: 'counter', unitId: h.id, skillId: sk.id, delta: 1 })} aria-label={`Raise ${sk.name}`}>
+                          +
+                        </button>
+                      </span>
+                    )}
+                    {sk.counter && counter === undefined && learned && <span className="node-tag">counter</span>}
                     {st?.spent && <span className="node-tag">spent</span>}
                     {selected && <span className="node-tag sel">to roll</span>}
                   </div>
