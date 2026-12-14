@@ -3,6 +3,7 @@ import type { Complexity, CounterDef, Face, HeroDef, PlacementCode, SkillNodeDef
 import { AUTO_TARGETS, HERO_TARGETS, PLACEMENT_CODES, TRIGGERS, slugify, type Report } from '../../../content/validate';
 import { SNAG_FACE, BLANK_FACE, effectFace, uniqueId } from '../../workshop';
 import { Icon } from '../icons';
+import { ArtPick } from './ArtPick';
 import { DieFace, Emblem, Pips } from '../bits';
 import { Area, ColorPick, EffectEditor, FaceEditor, Field, IconPick, Num, Problems, Segmented, Select, Text, issuesAt } from './fields';
 
@@ -83,6 +84,9 @@ export function HeroForm({
           <Field label="Emblem">
             <IconPick value={h.emblem} color={h.color} onChange={(emblem) => set({ emblem })} />
           </Field>
+          <Field label="Token image" hint="Optional. Shown instead of the emblem.">
+            <ArtPick value={h.art} ringColor={h.color} onChange={(art) => set({ art })} />
+          </Field>
           <Field label="Attack form">
             <Segmented
               value={h.form}
@@ -97,7 +101,7 @@ export function HeroForm({
             <Area value={h.blurb} onChange={(blurb) => set({ blurb })} placeholder="One or two sentences of flavour." />
           </Field>
         </div>
-        <Problems issues={[...err('id'), ...err('name'), ...err('title'), ...err('version'), ...err('color'), ...err('emblem'), ...err('form')]} />
+        <Problems issues={[...err('id'), ...err('name'), ...err('title'), ...err('version'), ...err('color'), ...err('emblem'), ...err('art'), ...err('form')]} />
       </section>
 
       <section className="ws-section">

@@ -8,6 +8,7 @@ import { Hub, Room } from './rooms';
 import { handleApi, readBody } from './stats/api';
 import { importLocalGame } from './importer';
 import { ContentError, ContentStore } from './content';
+import { ART_MAX_BYTES, getArt, readBytes, saveArt } from './art';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -86,6 +87,23 @@ const server = http.createServer(async (req, res) => {
       } catch (err) {
         res.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ error: `Could not import: ${(err as Error).message}` }));
       }
+      return true;
+    }
+    // Token images for Workshop heroes and foes.
+    if (url.pathname === '/api/art' && req.method === 'POST') {
+      try {
+        const id = saveArt(db, await readBytes(req, ART_MAX_BYTES));
+        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id }));
+      } catch (err) {
+        res.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ error: (err as Error).message }));
+      }
+      return true;
+    }
+    const art = url.pathname.match(/^\/api\/art\/([a-f0-9]{24})$/);
+    if (art && req.method === 'GET') {
+      const a = getArt(db, art[1]);
+      if (!a) res.writeHead(404).end();
+      else res.writeHead(200, { 'content-type': a.mime, 'cache-control': 'public, max-age=31536000, immutable' }).end(a.data);
       return true;
     }
     // Workshop content (heroes and foes made in the app).

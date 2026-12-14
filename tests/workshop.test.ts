@@ -7,6 +7,7 @@ import { normalizeHero, validateFoe, validateHero } from '../src/content/validat
 import { openDb } from '../src/server/db';
 import { ContentStore } from '../src/server/content';
 import { SqliteRecorder } from '../src/server/recorder';
+import { ART_MAX_BYTES, getArt, saveArt } from '../src/server/art';
 import { botTurn, runAuto } from './helpers';
 
 /** An original test hero, built from the placeholder's shape. */
@@ -230,5 +231,28 @@ describe('innate effects and counter dice', () => {
     expect(me().buffHp).toBeGreaterThanOrEqual(3);
     // Counter dice are never rolled.
     expect(s.dispatch({ type: 'select-die', unitId: 'hero-testwick', die: { kind: 'skill', skillId: node.id } }, 'p1', 1800).ok).toBe(false);
+  });
+});
+
+describe('token images', () => {
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a0e5b5a30000000049454e44ae426082', 'hex');
+
+  it('stores images once by content and rejects non-images and big files', () => {
+    const db = openDb(':memory:');
+    const a = saveArt(db, png);
+    expect(a).toMatch(/^[a-f0-9]{24}$/);
+    expect(saveArt(db, png)).toBe(a);
+    expect(getArt(db, a)?.mime).toBe('image/png');
+    expect(() => saveArt(db, Buffer.from('not an image'))).toThrow(/PNG, WebP or JPEG/);
+    expect(() => saveArt(db, Buffer.concat([png, Buffer.alloc(ART_MAX_BYTES)]))).toThrow(/too big/);
+  });
+
+  it('only saves content whose image is on the server', () => {
+    const db = openDb(':memory:');
+    const store = new ContentStore(db);
+    expect(() => store.save('foe', testFoe({ art: 'a'.repeat(24) }), 'Sam')).toThrow(/token image/);
+    const id = saveArt(db, png);
+    expect(store.save('foe', testFoe({ art: id }), 'Sam').status).toBe('ready');
+    expect(validateFoe(testFoe({ art: 'nope' })).errors.map((e) => e.path)).toContain('art');
   });
 });

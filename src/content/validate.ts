@@ -68,6 +68,7 @@ export const FOE_SKILL_TARGETS: { id: EffectTarget; name: string }[] = [
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const HEX = /^#[0-9a-fA-F]{6}$/;
+export const ART_ID = /^[a-f0-9]{24}$/;
 
 export function slugify(text: string): string {
   return (
@@ -205,6 +206,7 @@ export function validateHero(h: HeroDef): Report {
   if (blank(h.version)) c.err('version', 'Give it a version label, such as v1.');
   if (!HEX.test(h.color ?? '')) c.err('color', 'Pick a colour.');
   if (blank(h.emblem)) c.err('emblem', 'Pick an emblem.');
+  if (h.art !== undefined && !ART_ID.test(h.art)) c.err('art', 'The token image reference is broken. Upload it again.');
   if (h.form !== 'melee' && h.form !== 'ranged') c.err('form', 'Melee or ranged?');
 
   const stats = h.stats ?? ({} as HeroDef['stats']);
@@ -304,6 +306,7 @@ export function validateFoe(f: FoeDef): Report {
   if (blank(f.family)) c.err('family', 'Give it a family.');
   if (blank(f.version)) c.err('version', 'Give it a version label, such as v1.');
   if (blank(f.emblem)) c.err('emblem', 'Pick an emblem.');
+  if (f.art !== undefined && !ART_ID.test(f.art)) c.err('art', 'The token image reference is broken. Upload it again.');
   if (![1, 5, 20].includes(f.points)) c.err('points', 'Points are 1, 5 or 20.');
   if (f.form !== 'melee' && f.form !== 'ranged') c.err('form', 'Melee or ranged?');
   if (!isInt(f.hp, 1)) c.err('hp', 'Health must be a whole number from 1.');

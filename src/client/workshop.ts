@@ -40,6 +40,33 @@ export async function saveItem(kind: ContentKind, data: HeroDef | FoeDef, by: st
   return body.item;
 }
 
+/** Upload a cropped token image; returns its id. */
+export async function uploadArt(blob: Blob): Promise<string> {
+  const r = await fetch('/api/art', { method: 'POST', headers: { 'content-type': blob.type || 'application/octet-stream' }, body: blob });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error ?? `Could not upload the image (HTTP ${r.status}).`);
+  return body.id;
+}
+
+async function artDataUrl(id: string): Promise<string> {
+  const r = await fetch(`/api/art/${id}`);
+  if (!r.ok) throw new Error('missing');
+  const blob = await r.blob();
+  return await new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result));
+    fr.onerror = () => reject(fr.error);
+    fr.readAsDataURL(blob);
+  });
+}
+
+/** Put an exported item's token image on this server, and point the item at it. */
+export async function restoreArt<T extends HeroDef | FoeDef>(data: T, art?: string): Promise<T> {
+  if (!art?.startsWith('data:image/')) return data.art ? { ...data, art: undefined } : data;
+  const blob = await (await fetch(art)).blob();
+  return { ...data, art: await uploadArt(blob) };
+}
+
 export async function deleteItem(kind: ContentKind, id: string): Promise<void> {
   const r = await fetch(`/api/content/${kind}/${encodeURIComponent(id)}`, { method: 'DELETE' });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'Could not delete.');
@@ -55,10 +82,13 @@ export interface ContentFile {
   kind: typeof FILE_KIND;
   version: 1;
   exportedAt: string;
-  items: { kind: ContentKind; data: HeroDef | FoeDef }[];
+  /** `art` carries the token image as a data URL, so the file works on any server. */
+  items: { kind: ContentKind; data: HeroDef | FoeDef; art?: string }[];
 }
 
-export function downloadContent(items: { kind: ContentKind; data: HeroDef | FoeDef }[], name: string) {
+export async function downloadContent(list: { kind: ContentKind; data: HeroDef | FoeDef }[], name: string) {
+  const items: ContentFile['items'] = [];
+  for (const it of list) items.push(it.data.art ? { ...it, art: await artDataUrl(it.data.art).catch(() => undefined) } : it);
   const file: ContentFile = { kind: FILE_KIND, version: 1, exportedAt: new Date().toISOString(), items };
   const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');

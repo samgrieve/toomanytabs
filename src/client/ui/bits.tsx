@@ -5,7 +5,7 @@ import { HEROES, FOES } from '../../content';
 import { Icon } from './icons';
 import { Tip } from './Tip';
 
-/** Round emblem chip for a hero or foe (original geometric art). */
+/** Round emblem chip for a hero or foe: its token image if it has one, else the original geometric art. */
 export function Emblem({
   heroId,
   foeId,
@@ -17,8 +17,8 @@ export function Emblem({
   heroId?: string;
   foeId?: string;
   /** Draw from a definition directly (e.g. an unsaved Workshop draft). */
-  hero?: { color: string; emblem: string };
-  foe?: { points: number; emblem: string };
+  hero?: { color: string; emblem: string; art?: string };
+  foe?: { points: number; emblem: string; art?: string };
   size?: number;
   dim?: boolean;
 }) {
@@ -26,15 +26,24 @@ export function Emblem({
   const f = foeDef ?? (foeId ? FOES[foeId] : undefined);
   const color = h?.color ?? (f ? (f.points >= 20 ? '#ff7a59' : f.points >= 5 ? '#e0565b' : '#c9636a') : '#888');
   const icon = h?.emblem ?? f?.emblem ?? 'dice';
+  const art = h?.art ?? f?.art;
+  const [broken, setBroken] = useState<string | null>(null);
+  const showArt = art && broken !== art;
   return (
     <span
-      className={`emblem ${f ? 'foe' : 'hero'} ${dim ? 'dim' : ''}`}
+      className={`emblem ${f ? 'foe' : 'hero'} ${dim ? 'dim' : ''} ${showArt ? 'has-art' : ''}`}
       style={{ width: size, height: size, ['--ec' as string]: color }}
     >
-      <Icon name={icon} size={size * 0.52} stroke={1.7} />
+      {showArt ? (
+        <img src={artUrl(art)} alt="" draggable={false} onError={() => setBroken(art)} />
+      ) : (
+        <Icon name={icon} size={size * 0.52} stroke={1.7} />
+      )}
     </span>
   );
 }
+
+export const artUrl = (id: string) => `/api/art/${id}`;
 
 function faceIcon(face: Face): { icon: string; label: string; cls: string } {
   switch (face.kind) {

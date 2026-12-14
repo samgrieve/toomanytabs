@@ -609,3 +609,54 @@ textarea.ws-input {
   color: var(--muted);
   padding: 6px 2px 2px;
 }
+
+/* ---- token images ---- */
+.ws-art {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ws-art-thumb {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--bg-2);
+  color: var(--muted);
+  flex: none;
+}
+.ws-art-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ws-crop {
+  position: relative;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.ws-crop:active {
+  cursor: grabbing;
+}
+.ws-crop img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+  pointer-events: none;
+}
+.ws-crop-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid;
+  box-shadow: 0 0 0 999px rgba(5, 8, 10, 0.62);
+  pointer-events: none;
+}

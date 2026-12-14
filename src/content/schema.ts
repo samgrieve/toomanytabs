@@ -125,6 +125,8 @@ export interface HeroDef {
   title: string;
   color: string;
   emblem: string;
+  /** Token image id (see /api/art/<id>). Shown instead of the emblem when set. */
+  art?: string;
   form: AttackForm;
   blurb: string;
   /** Starting stats. There is no cap: training can raise a stat as high as it goes. */
@@ -166,6 +168,8 @@ export interface FoeDef {
   name: string;
   family: string;
   emblem: string;
+  /** Token image id (see /api/art/<id>). Shown instead of the emblem when set. */
+  art?: string;
   points: 1 | 5 | 20 | 0;
   form: AttackForm;
   hp: number;
