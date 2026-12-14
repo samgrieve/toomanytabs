@@ -1,0 +1,129 @@
+/* ================= Admin zone ================= */
+.ledger-exports {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.res-abandoned {
+  color: var(--muted);
+  border-color: var(--line-2);
+}
+.admin .ledger-head a.btn {
+  text-decoration: none;
+}
+.admin-signin {
+  max-width: 360px;
+  margin: 40px auto;
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.admin-signin h3 {
+  margin: 0;
+}
+.admin-signin input {
+  width: 100%;
+}
+.admin-error {
+  color: var(--foe-2);
+  font-size: 13px;
+}
+.admin-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.admin-section {
+  padding-bottom: 8px;
+}
+.admin-section .pad {
+  padding: 4px 16px 10px;
+}
+.admin-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 4px 14px 10px;
+}
+.admin-tools input.field {
+  width: 240px;
+}
+.admin-check {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.admin-row {
+  display: grid;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+}
+.admin-row.open {
+  grid-template-columns: 80px 1fr 190px 170px 180px;
+}
+.admin-row.closed {
+  grid-template-columns: 20px 96px 1fr 210px 150px auto;
+  cursor: pointer;
+}
+.admin-row.closed:hover {
+  background: var(--bg-2);
+}
+.admin-row.picked {
+  background: rgba(224, 86, 91, 0.08);
+}
+.admin-party {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.admin-seat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.admin-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.admin-dot.on {
+  background: var(--ok);
+}
+.admin-meta {
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.admin-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.admin-confirm {
+  position: sticky;
+  top: 10px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-color: var(--foe);
+  box-shadow: var(--shadow);
+}
+.admin-confirm span {
+  flex: 1;
+}
+@media (max-width: 860px) {
+  .admin-row.open,
+  .admin-row.closed {
+    grid-template-columns: 1fr;
+  }
+}

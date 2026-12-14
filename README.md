@@ -69,14 +69,32 @@ The database lives in `data/` next to the script. Both `data/` and `backups/` ar
 | `RUN_AS` | `99:100` | User the container runs as (Unraid's nobody:users) |
 | `DATA_DIR` | `./data` | Where the SQLite database lives |
 | `KEEP_BACKUPS` | `10` | Database backups to keep |
+| `ENV_FILE` | `./.env` | Server settings passed into the container (see the admin zone below) |
 
 Usage: `HOST_PORT=8790 ./deploy.sh`.
+
+### Admin zone
+
+The admin page at `#/admin` (also linked from the Ledger) lists open games and finished games. From there you can:
+
+- **Close** an open game. It's recorded as *abandoned*, which counts as neither a win nor a loss, and its room goes back to the lobby. Games left behind by "back to lobby" show up here as *stuck*.
+- **Close room**: closes its game, deletes the room and sends its players home.
+- **Delete** finished games. Their events and stats leave the Ledger straight away. A JSON copy of each is written to `data/deleted/` first.
+
+It's off until you set a password. With `deploy.sh`, create `.env` next to the script (it's git-ignored) and deploy again:
+
+```bash
+echo 'ADMIN_PASSWORD=pick-something-long' > /mnt/cache/appdata/toomanytabs/.env
+./deploy.sh
+```
+
+Write the value without quotes, because Docker keeps them as part of the password. Signing in lasts 30 days, and changing the password signs everyone out. After 5 wrong passwords in 10 minutes, sign-in from that address pauses. The **Database backup** download also needs the admin sign-in, because the database holds everyone's profile codes. Elsewhere, set `ADMIN_PASSWORD` as a normal environment variable.
 
 To let friends outside your network join, use Tailscale or a reverse proxy such as SWAG or Nginx Proxy Manager. A reverse proxy must pass WebSockets on `/ws`, because the online rooms use them.
 
 ## Playing online with friends
 
-Any small Node host that keeps a **persistent disk** works, such as Fly.io, Railway or Render with a volume, or a home server. The stats database is a single SQLite file, so it must sit on a disk that survives redeploys. Mount it at `/data` with the Dockerfile above. The Ledger also has a **Database backup** download.
+Any small Node host that keeps a **persistent disk** works, such as Fly.io, Railway or Render with a volume, or a home server. The stats database is a single SQLite file, so it must sit on a disk that survives redeploys. Mount it at `/data` with the Dockerfile above. The admin zone has a **Database backup** download.
 
 ## Playing solo
 

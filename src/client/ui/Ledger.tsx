@@ -51,6 +51,9 @@ export function Ledger() {
           <span className="muted">Every roll, hit and undo, for the nerds at the table.</span>
         </div>
         <div className="ledger-exports">
+          <button className="btn ghost" onClick={() => go('#/admin')} title="Close or delete games">
+            <Icon name="lock" size={15} /> Admin
+          </button>
           <ExportMenu />
         </div>
       </header>
@@ -95,7 +98,6 @@ function ExportMenu() {
     ['/api/export/games.csv', 'Games (CSV)'],
     ['/api/export/participants.csv', 'Participants (CSV)'],
     ['/api/export/all.json', 'Everything (JSON)'],
-    ['/api/backup.db', 'Database backup (.db)'],
   ];
   return (
     <div className="export">
@@ -471,7 +473,7 @@ function GamesList({ rows, compact = false }: { rows: GameSummary[]; compact?: b
     <div className={`games-list ${compact ? 'compact' : ''}`}>
       {rows.map((g) => (
         <button key={g.id} className={`game-row r-${g.result ?? 'open'}`} onClick={() => go(`#/ledger/games/${g.id}`)}>
-          <span className={`res res-${g.result ?? 'open'}`}>{g.result === 'win' ? 'Win' : g.result === 'loss' ? 'Loss' : 'Unfinished'}</span>
+          <span className={`res res-${g.result ?? 'open'}`}>{g.result === 'win' ? 'Win' : g.result === 'loss' ? 'Loss' : g.result === 'abandoned' ? 'Abandoned' : 'Unfinished'}</span>
           <span className="gr-party">
             {g.party.map((p) => (
               <span key={p.heroId} className="gr-seat">
@@ -535,7 +537,7 @@ function GameDetail({ id }: { id: string }) {
         <Icon name="back" size={14} /> All games
       </button>
       <div className="gd-head">
-        <h2>{d.game.result === 'win' ? 'Victory' : d.game.result === 'loss' ? 'Defeat' : 'Unfinished game'}</h2>
+        <h2>{d.game.result === 'win' ? 'Victory' : d.game.result === 'loss' ? 'Defeat' : d.game.result === 'abandoned' ? 'Abandoned game' : 'Unfinished game'}</h2>
         <span className="muted">
           {new Date(d.game.started_at).toLocaleString()} · {d.game.rounds ?? '?'} rounds · {duration(d.game.ended_at ? d.game.ended_at - d.game.started_at : null)} · threat day {d.game.day}
         </span>

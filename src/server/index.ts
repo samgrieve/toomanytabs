@@ -10,6 +10,7 @@ import { importLocalGame } from './importer';
 import { ContentError, ContentStore } from './content';
 import type { ContentKind } from '../content/validate';
 import { ART_MAX_BYTES, getArt, readBytes, saveArt } from './art';
+import { AdminAuth, handleAdmin } from './admin';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -18,6 +19,9 @@ const CLIENT_DIR = process.env.TOOMANYTABS_CLIENT ?? path.resolve(here, '../clie
 const db = openDb();
 const content = new ContentStore(db);
 const hub = new Hub(db, content);
+const admin = new AdminAuth(process.env.ADMIN_PASSWORD);
+// Deleted games are copied here as JSON first, beside the database.
+const TRASH_DIR = db.memory ? null : path.join(path.dirname(db.name), 'deleted');
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -54,6 +58,12 @@ function serveStatic(req: http.IncomingMessage, res: http.ServerResponse) {
 
 const server = http.createServer(async (req, res) => {
   const handled = await handleApi(db, req, res, async (url) => {
+    if (await handleAdmin(admin, db, hub, TRASH_DIR, req, res, url)) return true;
+    // The full database holds everyone's profile codes, so it needs the admin sign-in.
+    if (url.pathname === '/api/backup.db' && !admin.isAdmin(req)) {
+      res.writeHead(401, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'Sign in to the admin zone first.' }));
+      return true;
+    }
     // Room save download / upload (safety net for hosts with ephemeral disks).
     const save = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]+)\/save$/);
     if (save && req.method === 'GET') {
@@ -163,4 +173,5 @@ process.on('SIGTERM', shutdown);
 
 server.listen(PORT, () => {
   console.log(`Too Many Tabs server on http://localhost:${PORT}  (db: ${db.name})`);
+  console.log(admin.enabled ? 'Admin zone on at #/admin.' : 'Admin zone off (set ADMIN_PASSWORD to turn it on).');
 });
