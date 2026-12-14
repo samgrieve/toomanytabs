@@ -3,11 +3,13 @@
  *
  * 1. encounter: a card is drawn; every player votes for one of its choices
  *    (a tie is settled at random). The choice sets up the battle.
- * 2. battle: the normal battle. A wipe ends the adventure.
- * 3. rewards are paid (the choice's plus the card's day rewards), then
+ * 2. battle: the normal battle.
+ * 3. on a win, rewards are paid (the choice's plus the card's day rewards), then
  *    lockpick: each hero may try a lock (placeholder until its rules exist).
+ *    After a wipe there are no rewards and no lockpicking.
  * 4. camp: each hero fully heals, searches for loot or scouts.
- * 5. next-day draws the next card, or ends the adventure on the last day.
+ * 5. next-day draws the next card. The adventure is won on reaching the
+ *    progress goal and lost when the days run out, or when the party concedes.
  */
 import type { EncounterChoiceDef, RewardDef } from '../content/schema';
 import { encounter as encounterDef, encounterPool, foe as foeDef, foePool, loot as lootDef, lootPool } from '../content';
@@ -99,6 +101,7 @@ export const isDayAction = (a: { type: string }): a is DayAction =>
     'take-spoils',
     'discard-loot',
     'next-day',
+    'concede',
   ].includes(a.type);
 
 /** Players with a vote: one per seated player, however many heroes they run. */
@@ -128,11 +131,7 @@ export function reduceDay(ctx: Ctx, action: DayAction) {
       if (a.lockpick[h.id]) fail(`${h.name} has already finished lockpicking.`);
       a.lockpick[h.id] = true;
       emit(ctx, 'lockpick_done', {}, h.id);
-      if (s.party.every((id) => a.lockpick[id])) {
-        a.step = 'camp';
-        a.camp = Object.fromEntries(s.party.map((id) => [id, { pick: null, done: false } satisfies CampState]));
-        emit(ctx, 'camp_started', {});
-      }
+      if (s.party.every((id) => a.lockpick[id])) startCamp(ctx);
       return;
     }
 
@@ -233,6 +232,11 @@ export function reduceDay(ctx: Ctx, action: DayAction) {
       return;
     }
 
+    case 'concede': {
+      emit(ctx, 'conceded', { day: s.day, progress: a.progress });
+      return endGame(ctx, 'loss', 'conceded');
+    }
+
     case 'next-day': {
       if (a.step !== 'camp') fail('Finish the day first.');
       const waiting = s.party.filter((id) => !a.camp[id]?.done);
@@ -294,9 +298,21 @@ export function afterBattle(ctx: Ctx, result: 'win' | 'wipe') {
     const pts = foeDef(f.defId).points;
     if (pts) s.stacks[String(pts) as StackKey].push(f.defId);
   }
-  if (result === 'wipe') return endGame(ctx, 'loss', 'party wiped');
+  if (result === 'wipe') {
+    // A wipe doesn't end the adventure: no rewards, straight to camp.
+    emit(ctx, 'party_wiped', { day: s.day });
+    return startCamp(ctx);
+  }
   payRewards(ctx);
   a.step = 'lockpick';
+}
+
+function startCamp(ctx: Ctx) {
+  const s = ctx.s;
+  const a = s.adventure!;
+  a.step = 'camp';
+  a.camp = Object.fromEntries(s.party.map((id) => [id, { pick: null, done: false } satisfies CampState]));
+  emit(ctx, 'camp_started', {});
 }
 
 export function sumRewards(...rs: (RewardDef | undefined)[]): Required<RewardDef> {

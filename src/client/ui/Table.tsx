@@ -127,6 +127,15 @@ function TopBar() {
             <Icon name="download" size={15} />
           </button>
         )}
+        {v.game.adventure && v.myHeroes.length > 0 && (
+          <button
+            className="btn small"
+            title="Give up the adventure. It ends as a loss and is recorded in the Ledger."
+            onClick={() => confirm('Concede the adventure? It ends as a loss for the whole party.') && useStore.getState().act({ type: 'concede' })}
+          >
+            <Icon name="skull" size={15} /> Concede
+          </button>
+        )}
         <button
           className="btn small icon"
           title={isHost ? 'Abandon game and return to the lobby' : 'Only the host can abandon the game'}
@@ -318,13 +327,14 @@ function GameOver() {
   }
   const ended = v.game.log.find((e) => e.type === 'battle_ended');
   const outOfDays = v.game.log.some((e) => e.type === 'game_ended' && e.data.reason === 'out of days');
+  const conceded = v.game.log.some((e) => e.type === 'game_ended' && e.data.reason === 'conceded');
   return (
     <AnimatePresence>
       {result && (
         <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <motion.div className={`gameover panel ${result}`} initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', stiffness: 200, damping: 20, delay: 0.4 }}>
             <Icon name={result === 'win' ? 'crown' : 'skull'} size={40} />
-            <h1>{result === 'win' ? 'Victory' : outOfDays ? 'Out of days' : 'The party falls'}</h1>
+            <h1>{result === 'win' ? 'Victory' : outOfDays ? 'Out of days' : conceded ? 'The party concedes' : 'The party falls'}</h1>
             <p className="muted">
               {v.game.adventure
                 ? `Day ${v.game.day} of ${v.game.maxDays} · progress ${v.game.adventure.progress} of ${v.game.adventure.progressGoal}${result === 'win' ? ' · the villain awaits (the Tyrant fight comes later)' : ''}`

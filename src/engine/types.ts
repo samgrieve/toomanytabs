@@ -263,7 +263,9 @@ export type DayAction =
   | { type: 'scout-place'; unitId: UnitId; bottom: boolean }
   | { type: 'take-spoils'; unitId: UnitId; index: number }
   | { type: 'discard-loot'; unitId: UnitId; index: number }
-  | { type: 'next-day' };
+  | { type: 'next-day' }
+  /** The party gives up the adventure. */
+  | { type: 'concede' };
 
 export type TweakAction =
   | { type: 'tweak-hp'; unitId: UnitId; delta: number }

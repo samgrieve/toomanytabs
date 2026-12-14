@@ -19,6 +19,16 @@ const ok = (r: { ok: boolean; error?: string }) => {
   if (!r.ok) throw new Error(r.error);
 };
 
+/** Vote for the first choice that has a battle and begin it. */
+function playDayToBattle(s: GameSession) {
+  const card = s.state.defs!.encounters![s.state.adventure!.card];
+  const pick = Math.max(0, card.choices.findIndex((c) => c.battle));
+  ok(s.dispatch({ type: 'vote', choice: pick }, 'p1', 1100));
+  ok(s.dispatch({ type: 'vote', choice: pick }, 'p2', 1100));
+  if (s.state.adventure!.step !== 'battle') throw new Error('no battle');
+  ok(s.dispatch({ type: 'begin-battle' }, 'p1', 1500));
+}
+
 /** Vote for the first choice that has a battle, then play it out. */
 function playDay(s: GameSession) {
   const a = s.state.adventure!;
@@ -93,7 +103,7 @@ describe('day cycle', () => {
     for (let seed = 1; seed < 30 && !s; seed++) {
       const t = adventure(seed);
       playDay(t);
-      if (!t.state.result) s = t;
+      if (t.state.battle?.result === 'win') s = t;
     }
     expect(s).toBeTruthy();
     const st = s!.state;
@@ -217,15 +227,29 @@ describe('day cycle', () => {
     expect(w.state.result).toBe('win');
   });
 
-  it('a wipe ends the adventure', () => {
-    for (let seed = 1; seed < 60; seed++) {
-      const s = adventure(seed);
-      playDay(s);
-      if (s.state.result) {
-        expect(s.state.result).toBe('loss');
-        return;
-      }
-    }
+  it('a wipe skips rewards and lockpicking but the adventure goes on', () => {
+    const s = adventure(4);
+    playDayToBattle(s);
+    for (const id of s.state.party) ok(s.dispatch({ type: 'tweak-hp', unitId: id, delta: -99 }, 'p1', 2000));
+    runAuto(s);
+    const st = s.state;
+    expect(st.result).toBeNull();
+    expect(st.battle!.result).toBe('wipe');
+    expect(st.adventure!.step).toBe('camp');
+    expect(st.adventure!.rewards).toBeNull();
+    expect(st.adventure!.progress).toBe(0);
+    ok(s.dispatch({ type: 'camp-heal', unitId: 'hero-kip' }, 'p1', 6000));
+    ok(s.dispatch({ type: 'camp-heal', unitId: 'hero-bramble' }, 'p2', 6000));
+    ok(s.dispatch({ type: 'next-day' }, 'p1', 7000));
+    expect(s.state.day).toBe(2);
+    expect(getHero(s.state, 'hero-kip').ko).toBe(false);
+  });
+
+  it('any player can concede, which ends the adventure', () => {
+    const s = adventure();
+    ok(s.dispatch({ type: 'concede' }, 'p2', 1100));
+    expect(s.state.result).toBe('loss');
+    expect(s.state.log.some((e) => e.type === 'game_ended' && e.data.reason === 'conceded')).toBe(true);
   });
 });
 

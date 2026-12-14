@@ -30,6 +30,8 @@ export function dayPrompt(g: GameState): { main: string; sub: string } | null {
     const left = voters(g).filter((p) => a.votes[p] === undefined).length;
     return { main: `Day ${g.day}: choose together`, sub: left ? `Waiting for ${left} vote${left === 1 ? '' : 's'}. A tie is settled at random.` : '' };
   }
+  if (a.step === 'camp' && !a.rewards && g.party.some((id) => !a.camp[id]?.done))
+    return { main: 'Make camp after a defeat', sub: 'No rewards today. Knocked-out heroes can only fully heal.' };
   if (a.step === 'lockpick') return { main: 'Lockpicking', sub: 'Each hero may try a lock. (The lockpicking rules come later.)' };
   const left = g.party.filter((id) => !a.camp[id]?.done).length;
   return {

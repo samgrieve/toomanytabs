@@ -98,6 +98,8 @@ function describeInner(s: GameState, a: Action): string {
     }
     case 'next-day':
       return 'Start the next day';
+    case 'concede':
+      return 'Concede the adventure';
     case 'foe-begin':
       return 'Foe moves';
     case 'foe-roll':

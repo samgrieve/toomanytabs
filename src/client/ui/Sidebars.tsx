@@ -319,6 +319,10 @@ export function describeEvent(s: GameState, e: GameEvent, detail: boolean): { ic
       return { icon: 'eye', text: d.foeDefId ? `${actor} spots ${FOES[d.foeDefId]?.name ?? d.foeDefId} on the ${d.stack}-point stack.` : `${actor} finds the ${d.stack}-point stack empty.`, cls: 'hero' };
     case 'scout_placed':
       return { icon: 'eye', text: d.bottom ? `${actor} sends it to the bottom.` : `${actor} leaves it on top.`, cls: 'hero' };
+    case 'party_wiped':
+      return { icon: 'skull', text: 'The party is beaten but lives to fight another day. No rewards today.', cls: 'ko' };
+    case 'conceded':
+      return null;
     case 'day_ended':
       return { icon: 'flag', text: `Day ${d.day} ends.`, cls: 'round' };
     case 'foe_entered':
