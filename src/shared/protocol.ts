@@ -1,4 +1,5 @@
 import type { Action, GameEvent, GameState, Pos, UndoMeta } from '../engine';
+import type { FoeDef, HeroDef } from '../content/schema';
 
 export interface Profile {
   id: string;
@@ -55,7 +56,9 @@ export type ServerMsg =
   | { t: 'game'; state: GameState | null; meta: UndoMeta | null; events: GameEvent[] }
   | { t: 'presence'; playerId: string; hover: PresenceHover | null }
   | { t: 'error'; message: string }
-  | { t: 'toast'; message: string };
+  | { t: 'toast'; message: string }
+  /** Playable Workshop content. Sent on connect and whenever it changes. */
+  | { t: 'content'; heroes: HeroDef[]; foes: FoeDef[] };
 
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 

@@ -1,5 +1,5 @@
 import type { EffectSpec, EffectTarget, Face } from '../content/schema';
-import { hero as heroDef, foe as foeDef, die as dieDef, initiativeDieId } from '../content';
+import { hero as heroDef, foe as foeDef, die as dieDef, initiativeDieId, withDefs } from '../content';
 import { ATTACK_DIE, DEFENSE_DIE, dieExpectation, faceValue, rollDie } from './dice';
 import { COLS, ROW, boardUnits, distances, isAdjacent, key, samePos, shortestPath, strikeCells, unitAt } from './grid';
 import {
@@ -83,6 +83,10 @@ const ROLL_REASON: Partial<Record<Action['type'], string>> = {
 };
 
 export function apply(state: GameState, action: Action, actor: Actor, now: number): ApplyResult {
+  return withDefs(state.defs, () => applyInner(state, action, actor, now));
+}
+
+function applyInner(state: GameState, action: Action, actor: Actor, now: number): ApplyResult {
   const s: GameState = structuredClone(state);
   const rng = new Rng(s.rng);
   const ctx: Ctx = { s, rng, events: [], now, actorPlayerId: actor.playerId === SYSTEM ? null : actor.playerId, revealed: null };
@@ -103,6 +107,10 @@ export function apply(state: GameState, action: Action, actor: Actor, now: numbe
 
 /** The next automatic step (foe turns, round ends), or null if players must act. */
 export function nextAutoAction(s: GameState): Action | null {
+  return withDefs(s.defs, () => nextAutoInner(s));
+}
+
+function nextAutoInner(s: GameState): Action | null {
   const b = s.battle;
   if (!b || b.phase !== 'fight' || b.result || s.result) return null;
   if (b.roundEndPending) return { type: 'end-round' };
@@ -515,6 +523,8 @@ function applyEffect(ctx: Ctx, e: EffectSpec, src: HeroUnit, chosen: UnitId | nu
       return;
     case 'hook':
       fail(`Custom ability "${e.id}" is not implemented yet.`);
+    case 'custom':
+      fail(`${label} isn't coded yet: "${e.text}". Use Table tweak to apply it by hand.`);
   }
 }
 
@@ -875,6 +885,10 @@ function currentFoe(ctx: Ctx): FoeUnit {
 
 /** Pick targets for a foe: closest by route (melee) then weakest/strongest; ranged by rule only. */
 export function chooseFoeTargets(s: GameState, f: FoeUnit): UnitId[] {
+  return withDefs(s.defs, () => chooseFoeTargetsInner(s, f));
+}
+
+function chooseFoeTargetsInner(s: GameState, f: FoeUnit): UnitId[] {
   const heroes = boardHeroes(s);
   if (!heroes.length || !f.pos) return [];
   const diag = diagonalAllowed(s);

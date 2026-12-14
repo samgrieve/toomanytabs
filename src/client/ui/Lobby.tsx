@@ -137,6 +137,9 @@ export function Home() {
               <button className="btn ghost small" onClick={() => go('#/ledger')}>
                 <Icon name="chart" size={15} /> The Ledger (stats)
               </button>
+              <button className="btn ghost small" onClick={() => go('#/workshop')}>
+                <Icon name="wrench" size={15} /> Workshop (heroes &amp; foes)
+              </button>
               <button className="btn ghost small" onClick={() => file.current?.click()}>
                 <Icon name="upload" size={15} /> Load a save
               </button>
@@ -191,6 +194,7 @@ export function RoomLobby() {
   const me = useStore((s) => s.profile);
   const send = useStore((s) => s.send);
   const kind = useStore((s) => s.transportKind);
+  useStore((s) => s.contentRev); // re-render when Workshop heroes change
   const isHost = room.hostId === me.id;
   const seats = Object.keys(room.claims).length;
   const local = kind === 'local';
@@ -286,7 +290,11 @@ export function RoomLobby() {
         <section className="lobby-heroes">
           <h2>Choose your heroes</h2>
           <p className="muted" style={{ marginTop: 4 }}>
-            Each player claims one or more heroes. Placeholder heroes for now; yours will join them later.
+            Each player claims one or more heroes. Make your own in the{' '}
+            <a href="#/workshop" className="link">
+              Workshop
+            </a>
+            .
           </p>
           <div className="hero-cards">
             {Object.values(HEROES).map((h) => {

@@ -6,9 +6,24 @@ import { Icon } from './icons';
 import { Tip } from './Tip';
 
 /** Round emblem chip for a hero or foe (original geometric art). */
-export function Emblem({ heroId, foeId, size = 40, dim = false }: { heroId?: string; foeId?: string; size?: number; dim?: boolean }) {
-  const h = heroId ? HEROES[heroId] : undefined;
-  const f = foeId ? FOES[foeId] : undefined;
+export function Emblem({
+  heroId,
+  foeId,
+  hero: heroDef,
+  foe: foeDef,
+  size = 40,
+  dim = false,
+}: {
+  heroId?: string;
+  foeId?: string;
+  /** Draw from a definition directly (e.g. an unsaved Workshop draft). */
+  hero?: { color: string; emblem: string };
+  foe?: { points: number; emblem: string };
+  size?: number;
+  dim?: boolean;
+}) {
+  const h = heroDef ?? (heroId ? HEROES[heroId] : undefined);
+  const f = foeDef ?? (foeId ? FOES[foeId] : undefined);
   const color = h?.color ?? (f ? (f.points >= 20 ? '#ff7a59' : f.points >= 5 ? '#e0565b' : '#c9636a') : '#888');
   const icon = h?.emblem ?? f?.emblem ?? 'dice';
   return (

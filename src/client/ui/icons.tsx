@@ -56,6 +56,9 @@ const P: Record<string, string> = {
 
 export type IconName = keyof typeof P | string;
 
+/** Every icon id, for pickers. */
+export const ICON_NAMES = Object.keys(P);
+
 export function Icon({
   name,
   size = 18,

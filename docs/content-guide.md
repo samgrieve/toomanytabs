@@ -1,6 +1,10 @@
 # Writing content for Too Many Tabs
 
-The Too Many Tabs rules engine is driven by data. Every hero, foe, encounter and loot item is a short, typed description, and the engine and table read those descriptions. To add something, write it up in plain English using the templates below and hand it over. It gets encoded into `src/content/` (types in `src/content/schema.ts`).
+The Too Many Tabs rules engine is driven by data. Every hero, foe, encounter and loot item is a short, typed description, and the engine and table read those descriptions.
+
+**Heroes and foes:** use the in-app **Workshop** (home page → Workshop). It has a form for every field below, checks it as you type, and saves to the server. Ready content is playable straight away. Anything the engine can't run yet saves as a Draft and is listed under *Needs coding*; once it is coded, it appears as a named option in the Workshop's effect list.
+
+**Encounters and loot**, or anything else: write it up in plain English using the templates below and hand it over. It gets encoded into `src/content/` (types in `src/content/schema.ts`).
 
 > **Please keep designs your own.** Too Many Tabs shares a *style* of mechanics with other dice-builders, but its heroes, foes, names, text and art must be original. Don't send transcriptions of another game's characters or cards, even renamed.
 
