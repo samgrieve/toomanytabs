@@ -8,6 +8,7 @@ import { useView } from './view';
 
 const STAT_LABEL = { hp: 'Health', dex: 'Dexterity', atk: 'Attack', def: 'Defense' } as const;
 const STAT_KW = { hp: 'health', dex: 'dexterity', atk: 'attack', def: 'defense' } as const;
+const MOD_LEN = { turn: 'this turn', round: 'this round', battle: 'this battle', adventure: 'this adventure' } as const;
 
 export function HeroMat() {
   const v = useView();
@@ -39,6 +40,14 @@ export function HeroMat() {
       if (needsPick) return set({ pending: { kind: 'fallback', skillId, target: tgt } });
     }
     act({ type: 'fallback', unitId: h.id, skillId });
+  };
+
+  const playLocked = (index: number) => {
+    const lf = h.locked?.[index];
+    if (!lf) return;
+    const tgt = 'target' in lf.effect ? lf.effect.target : null;
+    if (lf.effect.op !== 'revive' && (tgt === 'any-hero' || (tgt === 'any-foe' && !ht?.targetId))) return set({ pending: { kind: 'locked', index, target: tgt } });
+    act({ type: 'use-locked', unitId: h.id, index });
   };
 
   const cols = Math.max(...d.skills.map((s) => s.col)) + 1;
@@ -93,6 +102,7 @@ export function HeroMat() {
               const start = d.stats[k];
               const trained = h.trained[k];
               const val = stat(h, k);
+              const mod = (h.mods ?? []).filter((m) => m.stat === k).reduce((a, m) => a + m.amount, 0);
               let big: string = String(val);
               let sub = trained ? `${start} + ${trained} trained` : `base ${start}`;
               if (k === 'hp') big = `${h.hp}/${maxHp(h)}`;
@@ -104,6 +114,11 @@ export function HeroMat() {
                   <div>
                     <div className="stat-val mono">
                       {big}
+                      {mod !== 0 && (
+                        <Tip content={<><b>Changed by skills</b>{(h.mods ?? []).filter((m) => m.stat === k).map((m) => `${m.label}: ${m.amount > 0 ? '+' : ''}${m.amount} ${MOD_LEN[m.duration]}`).join(' · ')}</>}>
+                          <span className={`mod-badge ${mod < 0 ? 'down' : ''}`}>{mod > 0 ? '+' : ''}{mod}</span>
+                        </Tip>
+                      )}
                       {k === 'hp' && buffHp(h) > 0 && (
                         <Tip content={<><b>Buff HP</b>{buffHp(h)} temporary HP. Damage takes it after your Ready Defense dice and before Health. Lost at the end of battle.</>}>
                           <span className="buff-badge">+{buffHp(h)}</span>
@@ -156,6 +171,38 @@ export function HeroMat() {
               <Kw k="stowed">Stowed</Kw>
             </div>
           </div>
+
+          {(!!h.regen?.length || !!h.locked?.length) && (
+            <div className="mat-extras">
+              {h.regen?.map((r, i) => (
+                <Tip key={`r${i}`} content={<><b>{r.label}</b>Heals {r.amount} at the start of each of {h.name}'s turns{r.turns ? `, ${r.turns} more turn${r.turns === 1 ? '' : 's'}` : ' this battle'}.</>}>
+                  <span className="effect-chip up">
+                    <Icon name="lucide:sprout" size={12} /> +{r.amount}/turn{r.turns ? ` · ${r.turns}` : ''}
+                  </span>
+                </Tip>
+              ))}
+              {!!h.locked?.length && (
+                <span className="locked-label">
+                  <Icon name="lock" size={11} /> Locked
+                </span>
+              )}
+              {h.locked?.map((lf, i) => {
+                const auto = lf.effect.op === 'revive';
+                return (
+                  <Tip key={`l${i}`} content={<><b>{lf.label}</b>{lf.text}{auto ? ` Fires by itself if ${h.name} would be knocked out.` : ' Use it on any of your turns this battle.'}</>}>
+                    <span className="locked-face">
+                      <Icon name={lf.icon} size={14} /> <b>{lf.label}</b>
+                      {mine && canAct && (
+                        <button className="btn small" onClick={() => playLocked(i)}>
+                          Use
+                        </button>
+                      )}
+                    </span>
+                  </Tip>
+                );
+              })}
+            </div>
+          )}
 
           <div className="fallback">
             <div className="fb-head">

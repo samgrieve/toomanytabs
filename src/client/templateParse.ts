@@ -132,6 +132,11 @@ export function parseEffect(raw: string, defaults: { damage: EffectTarget; heal:
     if (rest.replace(/pierc\w*|to|the|your|target|every|all|each|any|adjacent|foes?|enem\w*|next to you|[,()\s]/g, '').length) return null;
     return e;
   }
+  m = l.match(/^(?:regen|heal)\s+(\d+)\s+(?:each|every|at the start of (?:your|each|their))\s+turn(.*)$/);
+  if (m) {
+    const turns = m[2].match(/(\d+)\s+turns?/);
+    return { op: 'regen', amount: Number(m[1]), target: target(m[2].replace(/for|turns?|\d+/g, ''), 'self'), turns: turns ? Number(turns[1]) : undefined };
+  }
   m = l.match(/^heal\s+(\d+)\b(.*)$/) ?? l.match(/^(\d+)\s+heal(?:ing)?\b(.*)$/);
   if (m) {
     if (m[2].replace(/self|yourself|to|for|any|every|all|each|heroe?s?|all(y|ies)|the|party|[,()\s]/g, '').length) return null;
@@ -144,6 +149,17 @@ export function parseEffect(raw: string, defaults: { damage: EffectTarget; heal:
   }
   m = l.match(/^bank\s+(\d+)\s+snags?$/);
   if (m) return { op: 'snag', amount: Number(m[1]) };
+  m = l.match(/^revive\b(.*?)(?:\s+(?:to|with|at))?\s+(\d+)\s*(?:hp|health)?$/);
+  if (m) return { op: 'revive', amount: Number(m[2]), target: /every|all|each/.test(m[1]) ? 'all-heroes' : 'any-hero' };
+  m = l.match(/^draw\s+(\d+)\s+(rare\s+)?loot(?:\s+cards?)?$/);
+  if (m) return m[2] ? { op: 'loot', amount: Number(m[1]), rare: true } : { op: 'loot', amount: Number(m[1]) };
+  m = l.match(/^([+-−]\d+)\s+(health|hp|dex\w*|att?a?c?k|atk|def\w*)\b(.*)$/);
+  if (m) {
+    const stat = /^(health|hp)/.test(m[2]) ? 'hp' : /^dex/.test(m[2]) ? 'dex' : /^def/.test(m[2]) ? 'def' : 'atk';
+    const rest = m[3];
+    const duration = /adventure|campaign/.test(rest) ? 'adventure' : /battle|fight/.test(rest) ? 'battle' : /round/.test(rest) ? 'round' : 'turn';
+    return { op: 'modify', stat, amount: Number(m[1].replace('−', '-')), target: target(rest.replace(/turn|round|battle|adventure|campaign|this|until|end|of|the|for/g, ''), 'self'), duration };
+  }
   m = s.match(/^status\s+(.+?)\s*[×x]\s*(\d+)(?:\s+on\s+(.+))?$/i);
   if (m) return { op: 'status', status: m[1].trim(), stacks: Number(m[2]), target: target(m[3] ?? '', defaults.damage) };
   return null;
@@ -164,7 +180,9 @@ function faceFrom(raw: string, notes: string[], where: string): Face[] {
     s = (s.slice(0, pm.index) + s.slice(pm.index! + pm[0].length)).trim();
   }
   let face: Face;
+  const snags = s.match(/^(\d)\s+snags?$/i) ?? s.match(/^snag\s*[×x]\s*(\d)$/i);
   if (/^snag$/i.test(s)) face = SNAG_FACE;
+  else if (snags) face = Number(snags[1]) === 1 ? SNAG_FACE : { kind: 'snag', count: Number(snags[1]) };
   else if (/^blank$/i.test(s) || s === '') face = BLANK_FACE;
   else {
     const effect = parseEffect(s, { damage: 'target', heal: 'self' }) ?? ({ op: 'custom', text: s } as EffectSpec);

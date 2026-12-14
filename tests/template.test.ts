@@ -115,3 +115,15 @@ describe('paste from template', () => {
     expect(validate('foe', f).errors).toEqual([]);
   });
 });
+
+describe('template words for the newer effects', () => {
+  it('reads revive, loot, stat changes and healing over time', async () => {
+    const { parseEffect } = await import('../src/client/templateParse');
+    const d = { damage: 'target', heal: 'self' } as const;
+    expect(parseEffect('Revive a hero to 3 HP', d)).toEqual({ op: 'revive', amount: 3, target: 'any-hero' });
+    expect(parseEffect('Draw 2 rare loot', d)).toEqual({ op: 'loot', amount: 2, rare: true });
+    expect(parseEffect('+2 Dexterity until the end of the round', d)).toEqual({ op: 'modify', stat: 'dex', amount: 2, target: 'self', duration: 'round' });
+    expect(parseEffect('+1 Attack for the rest of the adventure', d)).toMatchObject({ stat: 'atk', duration: 'adventure' });
+    expect(parseEffect('Heal 1 each turn for 3 turns', d)).toEqual({ op: 'regen', amount: 1, target: 'self', turns: 3 });
+  });
+});

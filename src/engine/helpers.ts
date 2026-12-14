@@ -19,7 +19,8 @@ export function fail(message: string): never {
 
 export function stat(h: HeroUnit, k: StatKey): number {
   const d = heroDef(h.defId);
-  return d.stats[k] + h.trained[k];
+  const mod = (h.mods ?? []).reduce((a, m) => a + (m.stat === k ? m.amount : 0), 0);
+  return Math.max(k === 'hp' ? 1 : 0, d.stats[k] + h.trained[k] + mod);
 }
 
 export const maxHp = (h: HeroUnit) => stat(h, 'hp');

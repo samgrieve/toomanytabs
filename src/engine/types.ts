@@ -1,4 +1,4 @@
-import type { AttackForm, Face, StatKey, TargetRule } from '../content/schema';
+import type { AttackForm, EffectSpec, Face, ModDuration, StatKey, TargetRule } from '../content/schema';
 import type { ContentDefs } from '../content';
 
 export type PlayerId = string;
@@ -22,6 +22,31 @@ export interface HeroSkillState {
   spent: boolean;
   /** Current value of a counter die (1-6), while a battle is on. */
   counter?: number;
+}
+
+/** A temporary (or adventure-long) change to one of a hero's stats. */
+export interface StatMod {
+  stat: StatKey;
+  amount: number;
+  duration: ModDuration;
+  label: string;
+}
+
+/** Healing at the start of each of the hero's turns. */
+export interface Regen {
+  amount: number;
+  /** Turns left; unset = the rest of the battle. */
+  turns?: number;
+  label: string;
+}
+
+/** A skill face placed in the hero's Locked area (placement L), to use on a later turn. */
+export interface LockedFace {
+  skillId: string;
+  label: string;
+  icon: string;
+  effect: EffectSpec;
+  text: string;
 }
 
 export interface HeroUnit {
@@ -50,6 +75,12 @@ export interface HeroUnit {
   training: number;
   /** "Once per battle" abilities that have already fired this battle. */
   triggered?: Record<string, number>;
+  /** Stat changes from skills, with how long each lasts. */
+  mods?: StatMod[];
+  /** Healing over time. Cleared at the end of battle and on KO. */
+  regen?: Regen[];
+  /** Faces in the Locked area. Cleared at the end of battle. */
+  locked?: LockedFace[];
 }
 
 export interface FoeUnit {
@@ -86,6 +117,15 @@ export interface RolledDie {
   faceIndex: number;
   face: Face;
   status: RolledStatus;
+  /** Set by a multiply face: this die's amounts are multiplied by it. */
+  mult?: number;
+}
+
+/** Re-rolls granted by a re-roll face this turn. */
+export interface RerollPool {
+  skills: string[];
+  left: number;
+  label: string;
 }
 
 export interface HeroTurn {
@@ -98,6 +138,7 @@ export interface HeroTurn {
   rolled: RolledDie[] | null;
   struck: boolean;
   fallbackUsed: boolean;
+  rerolls?: RerollPool[];
 }
 
 export interface FoeTurn {
@@ -130,6 +171,8 @@ export interface Battle {
   result: 'win' | 'wipe' | null;
   threat: number;
   startedAt: number;
+  /** Revived heroes who join the turn order at the start of the next round. */
+  joining?: UnitId[];
 }
 
 export type StackKey = '1' | '5' | '20';
@@ -180,6 +223,15 @@ export interface Adventure {
   camp: Record<UnitId, CampState>;
 }
 
+/**
+ * A choice the table waits on before anything else happens:
+ * - target: who an effect that fires on its own (or a revive) lands on.
+ * - place: where a revived hero comes back onto the board.
+ */
+export type PendingChoice =
+  | { kind: 'target'; chooser: UnitId; sourceId: UnitId; label: string; effect: EffectSpec; options: UnitId[] }
+  | { kind: 'place'; chooser: UnitId; options: Pos[] };
+
 export interface Seat {
   heroId: UnitId;
   playerId: PlayerId;
@@ -224,6 +276,8 @@ export interface GameState {
   /** Shuffled face-down foe stacks by point value. */
   stacks: Record<StackKey, string[]>;
   battle: Battle | null;
+  /** Choices to make before play goes on; the first one is asked now. */
+  pending?: PendingChoice[];
   /** The day cycle. Only in adventure games. */
   adventure?: Adventure;
   log: GameEvent[];
@@ -251,6 +305,12 @@ export type HeroAction =
   | { type: 'slot-armor'; unitId: UnitId; rolledIndex: number }
   | { type: 'use-face'; unitId: UnitId; rolledIndex: number; targetId?: UnitId }
   | { type: 'keep-face'; unitId: UnitId; rolledIndex: number }
+  /** Spend a re-roll from a re-roll face on one of this turn's skill dice. */
+  | { type: 'reroll'; unitId: UnitId; rolledIndex: number }
+  /** Use a face from the Locked area. */
+  | { type: 'use-locked'; unitId: UnitId; index: number; targetId?: UnitId }
+  /** Answer the first pending choice. */
+  | { type: 'choose'; targetId?: UnitId; to?: Pos }
   | { type: 'fallback'; unitId: UnitId; skillId: string; targetId?: UnitId }
   | { type: 'drop-armor'; unitId: UnitId; slot: 'ready' | 'stowed'; index: number }
   /** Move a counter die up or down by hand. Allowed at any time during the battle. */
