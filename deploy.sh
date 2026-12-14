@@ -16,7 +16,7 @@
 main() {
   set -euo pipefail
 
-  local APP_DIR NAME IMAGE HOST_PORT RUN_AS DATA_DIR BACKUP_DIR KEEP_BACKUPS REF
+  local APP_DIR NAME IMAGE HOST_PORT RUN_AS DATA_DIR BACKUP_DIR KEEP_BACKUPS ENV_FILE REF
   APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   NAME="${CONTAINER_NAME:-toomanytabs}"
   IMAGE="${IMAGE:-toomanytabs:local}"
@@ -25,6 +25,9 @@ main() {
   DATA_DIR="${DATA_DIR:-$APP_DIR/data}"
   BACKUP_DIR="${BACKUP_DIR:-$APP_DIR/backups}"
   KEEP_BACKUPS="${KEEP_BACKUPS:-10}"
+  # Server settings such as ADMIN_PASSWORD=... live here. It's git-ignored,
+  # so the git reset below never touches it.
+  ENV_FILE="${ENV_FILE:-$APP_DIR/.env}"
   REF="${1:-origin/main}"
 
   cd "$APP_DIR"
@@ -65,9 +68,18 @@ main() {
     ls -1d "$BACKUP_DIR"/*/ | sort | head -n -"$KEEP_BACKUPS" | xargs -r rm -rf
   fi
 
+  local ENV_ARGS=()
+  if [ -f "$ENV_FILE" ]; then
+    ENV_ARGS=(--env-file "$ENV_FILE")
+    grep -q '^ADMIN_PASSWORD=.' "$ENV_FILE" || echo "    (no ADMIN_PASSWORD in $ENV_FILE, so the admin zone stays off)"
+  else
+    echo "    (no $ENV_FILE, so the admin zone stays off)"
+  fi
+
   echo "==> Starting new container..."
   docker run -d \
     --name "$NAME" \
+    ${ENV_ARGS[@]+"${ENV_ARGS[@]}"} \
     --user "$RUN_AS" \
     -p "$HOST_PORT":8787 \
     -v "$DATA_DIR":/data \

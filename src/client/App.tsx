@@ -6,6 +6,7 @@ import { Home, RoomLobby } from './ui/Lobby';
 import { Table } from './ui/Table';
 import { Ledger } from './ui/Ledger';
 import { Workshop } from './ui/workshop/Workshop';
+import { Admin } from './ui/Admin';
 import { TipLayer } from './ui/Tip';
 import { Icon } from './ui/icons';
 
@@ -13,6 +14,7 @@ function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   if (parts[0] === 'room' && parts[1]) return { page: 'room', code: parts[1].toUpperCase() };
   if (parts[0] === 'local') return { page: 'local' };
+  if (parts[0] === 'admin') return { page: 'admin' };
   if (parts[0] === 'workshop') {
     const kind = parts[1] === 'hero' || parts[1] === 'foe' || parts[1] === 'encounter' || parts[1] === 'loot' ? parts[1] : undefined;
     return { page: 'workshop', kind, id: kind ? parts[2] : undefined };
@@ -39,7 +41,7 @@ export function App() {
       const prev = useStore.getState().route;
       useStore.getState().set({ route: r });
       if (r.page === 'local') useLocal();
-      else if (r.page !== 'ledger' || useStore.getState().transportKind !== 'online') {
+      else if ((r.page !== 'ledger' && r.page !== 'admin') || useStore.getState().transportKind !== 'online') {
         const t = useOnline();
         if (r.page === 'room' && !(prev.page === 'room' && prev.code === r.code)) t.send({ t: 'join-room', code: r.code });
         if (r.page === 'home' && prev.page === 'room') {
@@ -61,6 +63,7 @@ export function App() {
   let page;
   if (route.page === 'ledger') page = <Ledger key="ledger" />;
   else if (route.page === 'workshop') page = <Workshop key="workshop" />;
+  else if (route.page === 'admin') page = <Admin key="admin" />;
   else if (route.page === 'room' || route.page === 'local') {
     if (!room) page = <Connecting key="connecting" />;
     else if (room.status === 'playing' && game) page = <Table key="table" />;

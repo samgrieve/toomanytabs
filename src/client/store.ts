@@ -25,6 +25,7 @@ export type Route =
   | { page: 'room'; code: string }
   | { page: 'local' }
   | { page: 'ledger'; tab?: string; gameId?: string }
+  | { page: 'admin' }
   | { page: 'workshop'; kind?: 'hero' | 'foe' | 'encounter' | 'loot'; id?: string };
 
 export type Pending =
@@ -139,6 +140,8 @@ export const useStore = create<Store>((set, get) => ({
       }
       case 'room':
         set({ room: msg.room });
+        // The room was closed under us (e.g. by an admin): head home.
+        if (!msg.room && get().route.page === 'room') location.hash = '#/';
         return;
       case 'content': {
         const custom = { heroes: msg.heroes, foes: msg.foes, encounters: msg.encounters ?? [], loot: msg.loot ?? [] };

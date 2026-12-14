@@ -260,6 +260,32 @@ export class Room {
     this.schedule();
   }
 
+  /** Admin closed or deleted this room's game: back to the lobby, with a notice. */
+  endGameByAdmin(message: string) {
+    this.clearTimer();
+    this.status = 'lobby';
+    this.session = null;
+    this.gameId = null;
+    this.broadcast({ t: 'toast', message });
+    this.broadcastRoom();
+    this.broadcastGame();
+  }
+
+  /** Stop timers and drop every connection (the room is being deleted). */
+  dispose(message: string) {
+    this.clearTimer();
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    for (const p of this.players.values())
+      for (const c of p.sockets) {
+        send(c, { t: 'toast', message });
+        send(c, { t: 'room', room: null });
+        send(c, { t: 'game', state: null, meta: null, events: [] });
+        c.room = null;
+      }
+    this.players.clear();
+  }
+
   // ---------------- automatic foe steps ----------------
   clearTimer() {
     if (this.timer) clearTimeout(this.timer);
@@ -457,6 +483,15 @@ export class Hub {
       }
     }
     return { id, name, color, code };
+  }
+
+  deleteRoom(code: string, message: string) {
+    const room = this.rooms.get(code);
+    if (!room) return false;
+    room.dispose(message);
+    this.rooms.delete(code);
+    this.db.prepare('DELETE FROM rooms WHERE code = ?').run(code);
+    return true;
   }
 
   /** Persist everything (used on shutdown). */
