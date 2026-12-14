@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import type { Complexity, Face, HeroDef, SkillNodeDef } from '../../../content/schema';
-import { HERO_TARGETS, slugify, type Report } from '../../../content/validate';
+import type { Complexity, CounterDef, Face, HeroDef, PlacementCode, SkillNodeDef, Trigger, TriggeredAbility } from '../../../content/schema';
+import { AUTO_TARGETS, HERO_TARGETS, PLACEMENT_CODES, TRIGGERS, slugify, type Report } from '../../../content/validate';
 import { SNAG_FACE, BLANK_FACE, effectFace, uniqueId } from '../../workshop';
 import { Icon } from '../icons';
 import { DieFace, Emblem, Pips } from '../bits';
@@ -156,7 +156,37 @@ export function HeroForm({
             <Area value={h.innate.upgradedText} onChange={(upgradedText) => set({ innate: { ...h.innate, upgradedText } })} />
           </Field>
         </div>
+        <div className="ws-subhead">Innate effects</div>
+        <AbilityList
+          list={h.innate.effects ?? []}
+          onChange={(effects) => set({ innate: { ...h.innate, effects } })}
+          report={report}
+          path="innate.effects"
+          empty="No effects: the innate is text only and applied by hand."
+        />
+        <div className="ws-subhead ws-row">
+          Awakened effects
+          <Segmented
+            value={h.innate.upgradedMode ?? 'add'}
+            options={[
+              { id: 'add', name: 'Add to the innate' },
+              { id: 'replace', name: 'Replace it' },
+            ]}
+            onChange={(upgradedMode) => set({ innate: { ...h.innate, upgradedMode } })}
+          />
+        </div>
+        <AbilityList
+          list={h.innate.upgradedEffects ?? []}
+          onChange={(upgradedEffects) => set({ innate: { ...h.innate, upgradedEffects } })}
+          report={report}
+          path="innate.upgradedEffects"
+          empty="No extra effects once awakened."
+        />
+        <p className="muted small" style={{ margin: '8px 0 0' }}>
+          Always-on effects (such as “+1 damage on every attack”) don’t fit a trigger: write them in the text above and send them over to be coded.
+        </p>
         <Problems issues={err('innate')} />
+        <Problems issues={issuesAt(report.needsCode, 'innate')} kind="code" />
       </section>
 
       <section className="ws-section">
@@ -252,6 +282,23 @@ export function HeroForm({
                   <Select value={skill.row} options={[0, 1, 2, 3].map((n) => ({ id: n, name: `Row ${n + 1}` }))} onChange={(row) => setSkill(skill.id, { row })} />
                 </span>
               </Field>
+              <Field label="Die type">
+                <Segmented
+                  value={skill.counter ? 'counter' : 'rolled'}
+                  options={[
+                    { id: 'rolled', name: 'Rolled skill die' },
+                    { id: 'counter', name: 'Counter die' },
+                  ]}
+                  onChange={(k) =>
+                    k === 'counter'
+                      ? setSkill(skill.id, {
+                          counter: { start: 1, code: 'A', triggers: [] },
+                          die: { ...skill.die, kind: 'counter', faces: [BLANK_FACE, BLANK_FACE, BLANK_FACE, BLANK_FACE, BLANK_FACE, BLANK_FACE] },
+                        })
+                      : setSkill(skill.id, { counter: undefined, die: { ...skill.die, kind: 'skill' } })
+                  }
+                />
+              </Field>
               <label className="ws-check" style={{ alignSelf: 'flex-end', marginBottom: 8 }}>
                 <input type="checkbox" checked={!!skill.starting} onChange={(e) => setSkill(skill.id, { starting: e.target.checked || undefined })} /> Starting skill
               </label>
@@ -275,14 +322,29 @@ export function HeroForm({
                   </label>
                 ))}
             </div>
+            {skill.counter && (
+              <CounterSettings
+                counter={skill.counter}
+                onChange={(counter) => setSkill(skill.id, { counter })}
+                problems={issuesAt(report.errors, `skills.${skillIndex}.counter`)}
+              />
+            )}
+            {skill.counter && <div className="ws-subhead">Track: what happens when the counter reaches each value</div>}
             <div className="ws-faces">
               {skill.die.faces.map((f, j) => (
                 <FaceEditor
-                  key={j}
+                  key={`${skill.counter ? 'c' : 'r'}${j}`}
                   index={j}
                   face={f}
+                  counter={!!skill.counter}
+                  dieFaces={skill.die.faces}
+                  onCopy={(to) =>
+                    setSkill(skill.id, {
+                      die: { ...skill.die, faces: skill.die.faces.map((x, k) => (to.includes(k) ? structuredClone(f) : x)) as SkillNodeDef['die']['faces'] },
+                    })
+                  }
                   color={branchColor(skill.branch)}
-                  targets={HERO_TARGETS}
+                  targets={skill.counter ? AUTO_TARGETS : HERO_TARGETS}
                   issues={issuesAt(report.errors, `skills.${skillIndex}.die.faces.${j}`)}
                   code={issuesAt(report.needsCode, `skills.${skillIndex}.die.faces.${j}`)}
                   onChange={(nf: Face) => setSkill(skill.id, { die: { ...skill.die, faces: skill.die.faces.map((x, k) => (k === j ? nf : x)) as SkillNodeDef['die']['faces'] } })}
@@ -338,6 +400,99 @@ export function HeroForm({
   );
 }
 
+function AbilityList({ list, onChange, report, path, empty }: { list: TriggeredAbility[]; onChange: (l: TriggeredAbility[]) => void; report: Report; path: string; empty: string }) {
+  const setAt = (i: number, patch: Partial<TriggeredAbility>) => onChange(list.map((a, j) => (j === i ? { ...a, ...patch } : a)));
+  return (
+    <div className="ws-abilities">
+      {!list.length && <p className="muted small" style={{ margin: '2px 0 6px' }}>{empty}</p>}
+      {list.map((a, i) => (
+        <div key={a.id} className="ws-ability">
+          <div className="ws-row wrap">
+            <Select<Trigger> value={a.trigger} options={TRIGGERS} onChange={(trigger) => setAt(i, { trigger })} />
+            <label className="ws-check">
+              <input type="checkbox" checked={!!a.once} onChange={(e) => setAt(i, { once: e.target.checked || undefined })} /> once per battle
+            </label>
+            <EffectEditor
+              value={a.effect}
+              targets={AUTO_TARGETS}
+              ops={['damage', 'heal', 'buff', 'snag', 'status', 'custom']}
+              usedBy="hero-fallback"
+              onChange={(effect) => setAt(i, { effect })}
+            />
+            <button type="button" className="btn ghost small icon" title="Remove" onClick={() => onChange(list.filter((_, j) => j !== i))}>
+              <Icon name="x" size={14} />
+            </button>
+          </div>
+          <Problems issues={issuesAt(report.errors, `${path}.${i}`)} />
+          <Problems issues={issuesAt(report.needsCode, `${path}.${i}`)} kind="code" />
+        </div>
+      ))}
+      <button
+        type="button"
+        className="btn ghost small"
+        onClick={() =>
+          onChange([
+            ...list,
+            { id: uniqueId(`ability-${list.length + 1}`, (x) => list.some((a) => a.id === x)), trigger: 'battle-start', effect: { op: 'buff', amount: 1, target: 'self' } },
+          ])
+        }
+      >
+        <Icon name="plus" size={14} /> Add effect
+      </button>
+    </div>
+  );
+}
+
+function CounterSettings({ counter: k, onChange, problems }: { counter: CounterDef; onChange: (k: CounterDef) => void; problems: ReturnType<typeof issuesAt> }) {
+  const setT = (i: number, patch: Partial<CounterDef['triggers'][number]>) => onChange({ ...k, triggers: k.triggers.map((t, j) => (j === i ? { ...t, ...patch } : t)) });
+  return (
+    <div className="ws-counter">
+      <p className="muted small" style={{ margin: '0 0 8px' }}>
+        A counter die is never rolled. It sits in its slot showing a value from 1 to 6. Players move it with + and − on the hero mat, and the changes below move it automatically.
+      </p>
+      <div className="ws-row wrap">
+        <span className="ws-label">Starts each battle at</span>
+        <Num value={k.start} min={1} max={6} width={52} onChange={(start) => onChange({ ...k, start })} />
+        <span className="ws-label">Sits in</span>
+        <Select<PlacementCode>
+          value={k.code}
+          options={PLACEMENT_CODES.filter((p) => p.code !== 'I').map((p) => ({ id: p.code, name: `${p.code}: ${p.name}` }))}
+          onChange={(code) => onChange({ ...k, code })}
+        />
+      </div>
+      {k.triggers.map((t, i) => (
+        <div key={t.id} className="ws-row wrap">
+          <Select<Trigger> value={t.trigger} options={TRIGGERS} onChange={(trigger) => setT(i, { trigger })} />
+          <Segmented
+            value={t.delta > 0 ? 'up' : 'down'}
+            options={[
+              { id: 'up', name: 'raise' },
+              { id: 'down', name: 'lower' },
+            ]}
+            onChange={(d) => setT(i, { delta: (d === 'up' ? 1 : -1) * Math.abs(t.delta || 1) })}
+          />
+          <span className="muted">by</span>
+          <Num value={Math.abs(t.delta)} min={1} max={5} width={52} onChange={(n) => setT(i, { delta: (t.delta < 0 ? -1 : 1) * n })} />
+          <label className="ws-check">
+            <input type="checkbox" checked={!!t.once} onChange={(e) => setT(i, { once: e.target.checked || undefined })} /> once per battle
+          </label>
+          <button type="button" className="btn ghost small icon" title="Remove" onClick={() => onChange({ ...k, triggers: k.triggers.filter((_, j) => j !== i) })}>
+            <Icon name="x" size={14} />
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className="btn ghost small"
+        onClick={() => onChange({ ...k, triggers: [...k.triggers, { id: uniqueId(`change-${k.triggers.length + 1}`, (x) => k.triggers.some((t) => t.id === x)), trigger: 'turn-start', delta: 1 }] })}
+      >
+        <Icon name="plus" size={14} /> Add automatic change
+      </button>
+      <Problems issues={problems} />
+    </div>
+  );
+}
+
 /** Card preview, close to how the hero shows in the lobby. */
 export function HeroPreview({ hero: h }: { hero: HeroDef }) {
   const branchColor = (id: string) => h.branches.find((b) => b.id === id)?.color ?? '#888';
@@ -386,11 +541,15 @@ export function HeroPreview({ hero: h }: { hero: HeroDef }) {
             <div key={s.id} className="ws-preview-skill">
               <span className="ws-dot" style={{ background: branchColor(s.branch) }} />
               <span className="name">{s.name || 'Unnamed'}</span>
-              <span className="faces-row">
-                {s.die.faces.map((f, i) => (
-                  <DieFace key={i} face={f} color={branchColor(s.branch)} size={20} kind="skill" />
-                ))}
-              </span>
+              {s.counter ? (
+                <span className="muted">counter die, starts at {s.counter.start}</span>
+              ) : (
+                <span className="faces-row">
+                  {s.die.faces.map((f, i) => (
+                    <DieFace key={i} face={f} color={branchColor(s.branch)} size={20} kind="skill" />
+                  ))}
+                </span>
+              )}
             </div>
           ))}
       </div>

@@ -73,6 +73,9 @@ export const KIP: HeroDef = {
     text: 'The first time each battle you bank a snag, bank one extra.',
     upgradedName: 'Bonfire',
     upgradedText: 'Every time you fill your fallback meter, heal 1.',
+    effects: [{ id: 'kindle', trigger: 'snag-banked', once: true, effect: { op: 'snag', amount: 1 } }],
+    upgradedEffects: [{ id: 'bonfire', trigger: 'meter-full', effect: { op: 'heal', amount: 1, target: 'self' } }],
+    upgradedMode: 'add',
   },
   branches: [
     { id: 'flare', name: 'Flarecraft', color: '#f28c38' },
@@ -171,6 +174,8 @@ export const BRAMBLE: HeroDef = {
     text: 'Cannot be moved by foe skills.',
     upgradedName: 'Deep Roots',
     upgradedText: 'Cannot be moved, and starts each battle with 1 Buff HP.',
+    upgradedEffects: [{ id: 'deep-roots', trigger: 'battle-start', effect: { op: 'buff', amount: 1, target: 'self' } }],
+    upgradedMode: 'add',
   },
   branches: [
     { id: 'bark', name: 'Barkskin', color: '#b38a5a' },

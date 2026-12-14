@@ -369,7 +369,7 @@ function Editor({
     <div className="ws-editor">
       <div className="ws-editor-head">
         <h2>{draft.name || (isNew ? `New ${kind}` : 'Unnamed')}</h2>
-        <StatusChip status={status} />
+        {(readOnly || !report.errors.length) && <StatusChip status={status} />}
         {dirty && <span className="chip tiny">Unsaved changes</span>}
         <span style={{ flex: 1 }} />
         {!isNew && (

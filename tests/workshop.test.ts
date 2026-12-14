@@ -61,7 +61,7 @@ describe('workshop validation', () => {
     expect(msgs).toMatch(/exactly six values/);
     expect(msgs).toMatch(/same grid square/);
     expect(msgs).toMatch(/loop/);
-    expect(msgs).toMatch(/starting skill/);
+    expect(msgs).not.toMatch(/starting skill/);
   });
 
   it('makes heroes with uncoded abilities drafts', () => {
@@ -139,5 +139,96 @@ describe('workshop store', () => {
 
     const item = store.list().find((x) => x.id === 'testwick')!;
     expect(item.played).toEqual([expect.objectContaining({ version: 'v1', games: 1 })]);
+  });
+});
+
+describe('innate effects and counter dice', () => {
+  function battle(h: HeroDef) {
+    const store = new ContentStore(openDb(':memory:'));
+    store.save('hero', h, 'Sam');
+    const { state } = createGame({ gameId: 'g-i', seed: 3, now: 1000, mode: 'sandbox', day: 1, seats: [{ heroDefId: h.id, playerId: 'p1' }] });
+    const s = GameSession.start(state);
+    const r = s.dispatch({ type: 'begin-battle' }, 'p1', 1500);
+    expect(r).toMatchObject({ ok: true });
+    return s;
+  }
+
+  it('lets a hero start with no skills', () => {
+    const h = testHero();
+    for (const s of h.skills) s.starting = false;
+    expect(validateHero(h).errors).toEqual([]);
+  });
+
+  it('fires innate effects on their trigger, once per battle when asked', () => {
+    const h = testHero({
+      innate: {
+        name: 'Steady',
+        text: 'Start each battle with 2 Buff HP.',
+        upgradedName: 'Steadier',
+        upgradedText: '-',
+        effects: [{ id: 'steady', trigger: 'battle-start', effect: { op: 'buff', amount: 2, target: 'self' } }],
+      },
+    });
+    const s = battle(h);
+    expect((s.state.units['hero-testwick'] as HeroUnit).buffHp).toBe(2);
+    expect(s.state.log.some((e) => e.type === 'innate_triggered')).toBe(true);
+  });
+
+  it('swaps in the awakened abilities when the mode is "replace"', () => {
+    const h = testHero({
+      innate: {
+        name: 'Tick',
+        text: '+1 Buff HP each turn.',
+        upgradedName: 'Tock',
+        upgradedText: '+5 Buff HP each turn.',
+        effects: [{ id: 'tick', trigger: 'turn-start', effect: { op: 'buff', amount: 1, target: 'self' } }],
+        upgradedEffects: [{ id: 'tock', trigger: 'turn-start', effect: { op: 'buff', amount: 5, target: 'self' } }],
+        upgradedMode: 'replace',
+      },
+    });
+    const s = battle(h);
+    runAuto(s);
+    const me = () => s.state.units['hero-testwick'] as HeroUnit;
+    if (s.state.result || s.state.battle?.heroTurn?.unitId !== 'hero-testwick') throw new Error('no turn 1');
+    s.dispatch({ type: 'tweak-snags', unitId: me().id, delta: 5 }, 'p1', 1600);
+    expect(s.dispatch({ type: 'fallback', unitId: me().id, skillId: 'awaken' }, 'p1', 1700)).toMatchObject({ ok: true });
+    const before = me().buffHp;
+    s.dispatch({ type: 'end-turn', unitId: me().id }, 'p1', 1800);
+    runAuto(s);
+    if (s.state.battle?.heroTurn?.unitId !== 'hero-testwick') throw new Error('no turn 2');
+    const gained = s.state.log.filter((e) => e.type === 'buff_gained').at(-1)!.data.amount;
+    expect(gained).toBe(5);
+    expect(me().buffHp).toBeLessThanOrEqual(before + 5);
+  });
+
+  it('moves counter dice by hand and by trigger, and fires the track', () => {
+    const h = testHero();
+    const node = h.skills[1];
+    node.counter = { start: 2, code: 'A', triggers: [{ id: 'tick', trigger: 'turn-start', delta: 1 }] };
+    node.die = {
+      ...node.die,
+      kind: 'counter',
+      faces: [
+        { kind: 'blank' },
+        { kind: 'blank' },
+        { kind: 'blank' },
+        { kind: 'skill', label: '+3', icon: 'ward', effect: { op: 'buff', amount: 3, target: 'self' }, placement: 'instant', code: 'I', text: 'Gain 3 Buff HP.' },
+        { kind: 'blank' },
+        { kind: 'blank' },
+      ],
+    };
+    node.starting = true;
+    expect(validateHero(h).errors).toEqual([]);
+    const s = battle(h);
+    const me = () => s.state.units['hero-testwick'] as HeroUnit;
+    const start = me().skills[node.id].counter!;
+    // Our hero's turn may or may not have started already (initiative), which ticks it once.
+    expect([2, 3]).toContain(start);
+    const r = s.dispatch({ type: 'counter', unitId: 'hero-testwick', skillId: node.id, delta: 4 - start }, 'p1', 1700);
+    expect(r).toMatchObject({ ok: true });
+    expect(me().skills[node.id].counter).toBe(4);
+    expect(me().buffHp).toBeGreaterThanOrEqual(3);
+    // Counter dice are never rolled.
+    expect(s.dispatch({ type: 'select-die', unitId: 'hero-testwick', die: { kind: 'skill', skillId: node.id } }, 'p1', 1800).ok).toBe(false);
   });
 });

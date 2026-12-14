@@ -63,8 +63,33 @@ export type Face =
 export interface DieDef {
   id: string;
   name: string;
-  kind: 'atk' | 'def' | 'ini' | 'skill';
+  kind: 'atk' | 'def' | 'ini' | 'skill' | 'counter';
+  /**
+   * The six faces. On a counter die, face i is the track step for value i + 1:
+   * a skill face's effect fires when the counter reaches that value; a blank does nothing.
+   */
   faces: [Face, Face, Face, Face, Face, Face];
+}
+
+/** Moments in a battle that can set off an innate ability or move a counter die. */
+export type Trigger = 'battle-start' | 'turn-start' | 'snag-banked' | 'meter-full' | 'foe-ko' | 'damaged' | 'round-end';
+
+export interface TriggeredAbility {
+  id: string;
+  trigger: Trigger;
+  /** Only the first time each battle. */
+  once?: boolean;
+  effect: EffectSpec;
+}
+
+/** A counter die is never rolled: it sits in a slot and tracks a value from 1 to 6. */
+export interface CounterDef {
+  /** Value it shows when the battle begins. */
+  start: number;
+  /** Where it sits on the hero mat (A, BP, L, …). */
+  code: PlacementCode;
+  /** Automatic changes. Players can also move it by hand with + and −. */
+  triggers: { id: string; trigger: Trigger; once?: boolean; delta: number }[];
 }
 
 export interface SkillNodeDef {
@@ -80,6 +105,8 @@ export interface SkillNodeDef {
   /** Profession / branch name for colouring. */
   branch: string;
   die: DieDef;
+  /** Set when the skill's die is a counter die (die.kind "counter"). */
+  counter?: CounterDef;
 }
 
 export interface FallbackSkillDef {
@@ -106,7 +133,17 @@ export interface HeroDef {
   initiative: [number, number, number, number, number, number];
   /** How hard the hero is to play well, 1 (simple) to 4 (demanding), in a group and alone. */
   complexity: { coop: Complexity; solo: Complexity };
-  innate: { name: string; text: string; upgradedName: string; upgradedText: string };
+  innate: {
+    name: string;
+    text: string;
+    upgradedName: string;
+    upgradedText: string;
+    /** What the innate does in play. Missing or empty = text only, applied by hand. */
+    effects?: TriggeredAbility[];
+    upgradedEffects?: TriggeredAbility[];
+    /** Whether the awakened innate replaces the base abilities or adds to them. Default "add". */
+    upgradedMode?: 'add' | 'replace';
+  };
   branches: { id: string; name: string; color: string }[];
   skills: SkillNodeDef[];
   fallback: FallbackSkillDef[];

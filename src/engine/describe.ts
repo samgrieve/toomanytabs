@@ -51,6 +51,11 @@ function describeInner(s: GameState, a: Action): string {
       const sk = u ? heroDef(u.defId).fallback.find((x) => x.id === a.skillId) : undefined;
       return `Fallback: ${sk?.name ?? a.skillId}`;
     }
+    case 'counter': {
+      const u = s.units[a.unitId];
+      const sk = u ? heroDef(u.defId).skills.find((x) => x.id === a.skillId) : undefined;
+      return `${a.delta > 0 ? 'Raise' : 'Lower'} ${sk?.name ?? 'counter'} by ${Math.abs(a.delta)}`;
+    }
     case 'drop-armor':
       return 'Drop a Ready die';
     case 'end-turn':

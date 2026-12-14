@@ -1916,3 +1916,32 @@
     font-size: 15px;
   }
 }
+
+/* Counter dice on the hero mat */
+.node-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  border-radius: 7px;
+  background: var(--bg-0);
+  border: 1px solid var(--line-2);
+}
+.node-counter b {
+  min-width: 16px;
+  text-align: center;
+  color: var(--cream);
+}
+.node-counter button {
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  width: 20px;
+  height: 22px;
+  cursor: pointer;
+}
+.node-counter button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
